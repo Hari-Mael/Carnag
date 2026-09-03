@@ -32,22 +32,23 @@ public struct City
     public bool hasPajakBarazy;
     public bool hasTaxiBrousseCooperativeQueue;
     public float estimatedTravelDurationHours;
+    public float ticketPriceAriary;
 }
 
 public class MadagascarTaxiBrousseGame : MonoBehaviour
 {
     public string routeName = "RN7 (Antananarivo - Toliara)";
-    public string departureStation = "Gara Road Fascination / Anosibe / Fasan'ny Karana";
+    public string departureStation = "Fasan'ny Karana";
     public int departuresPerWeek = 14;
 
     public List<City> cityList = new List<City>
     {
-        new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 0f },
-        new City { cityName = "Antsirabe", region = RegionMadagascar.Vakinankaratra, distanceFromStart = 170f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 3.5f },
-        new City { cityName = "Ambositra", region = RegionMadagascar.AmoronIMania, distanceFromStart = 250f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 5.5f },
-        new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 9.0f },
-        new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 13.5f },
-        new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 18.0f }
+        new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0f },
+        new City { cityName = "Antsirabe", region = RegionMadagascar.Vakinankaratra, distanceFromStart = 170f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 3.5f, ticketPriceAriary = 25000f },
+        new City { cityName = "Ambositra", region = RegionMadagascar.AmoronIMania, distanceFromStart = 250f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 5.5f, ticketPriceAriary = 40000f },
+        new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000f },
+        new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000f },
+        new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 120000f }
     };
 
     public List<TrafficVehicle> activeRoadTraffic = new List<TrafficVehicle>
@@ -62,6 +63,9 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
     public float fuelLevel = 100f;
     public float vehicleHealth = 100f;
     public int passengerCount = 18;
+    public float totalJourneyTimeHours = 0f;
+    public bool isUnderRepair = false;
+    public float repairTimeRemainingHours = 0f;
     
     private int currentStep = 0;
 
@@ -73,7 +77,7 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
 
     public void Drive(float distanceDelta)
     {
-        if (currentStep >= cityList.Count - 1)
+        if (currentStep >= cityList.Count - 1 || isUnderRepair)
         {
             return;
         }
@@ -105,6 +109,7 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
 
         fuelLevel -= distanceDelta * 0.05f * fuelConsumptionMultiplier;
         vehicleHealth -= distanceDelta * 0.02f * damageMultiplier;
+        totalJourneyTimeHours += (distanceDelta / 50f);
 
         if (targetCity.hasPajakBarazy)
         {
@@ -113,10 +118,41 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
         }
 
         SimulateRoadTrafficEncounters();
+        CheckMechanicalBreakdown();
 
         if (fuelLevel <= 0 || vehicleHealth <= 0)
         {
             Debug.LogError("Game Over!");
+        }
+    }
+
+    public void TakeMealBreak()
+    {
+        float breakDuration = Random.Range(1.0f, 1.5f);
+        totalJourneyTimeHours += breakDuration;
+        Debug.Log($"Fiantsorohana sakafo mandritra ny {breakDuration:F1} ora eny an-dalana.");
+    }
+
+    public void CheckMechanicalBreakdown()
+    {
+        if (vehicleHealth < 60f && Random.value < 0.25f)
+        {
+            float repairDuration = Random.Range(3.0f, 24.0f);
+            isUnderRepair = true;
+            repairTimeRemainingHours = repairDuration;
+            totalJourneyTimeHours += repairDuration;
+            Debug.LogError($"Simba ny fiara! Fotoana ilaina amin'ny fanamboarana azy: {repairDuration:F1} ora.");
+        }
+    }
+
+    public void ResolveRepair()
+    {
+        if (isUnderRepair)
+        {
+            isUnderRepair = false;
+            repairTimeRemainingHours = 0f;
+            vehicleHealth += 30f;
+            Debug.Log("Vita ny fanamboarana ny fiara ary afaka mandeha indray.");
         }
     }
 
@@ -132,11 +168,11 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
 
     public void ArriveAtCity()
     {
-        if (currentStep < cityList.Count - 1)
+        if (currentStep < cityList.Count - 1 && !isUnderRepair)
         {
             currentStep++;
             City arrived = cityList[currentStep];
-            float ticketRevenue = passengerCount * 25000f;
+            float ticketRevenue = passengerCount * arrived.ticketPriceAriary;
             currentAriary += ticketRevenue;
 
             if (arrived.hasTaxiBrousseCooperativeQueue)
@@ -144,13 +180,15 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
                 currentAriary -= 15000f;
             }
 
-            Debug.Log($"Arrived at {arrived.cityName}. Estimated travel duration from start: {arrived.estimatedTravelDurationHours} hours.");
+            TakeMealBreak();
+
+            Debug.Log($"Arrived at {arrived.cityName}. Total journey time: {totalJourneyTimeHours:F1} hours.");
             DisplayStatus();
         }
     }
 
     public void DisplayStatus()
     {
-        Debug.Log($"Ariary: {currentAriary} | Fuel: {fuelLevel}% | Health: {vehicleHealth}% | Passengers: {passengerCount}");
+        Debug.Log($"Ariary: {currentAriary} | Fuel: {fuelLevel}% | Health: {vehicleHealth}% | Passengers: {passengerCount} | Total Time: {totalJourneyTimeHours:F1}h");
     }
 }
