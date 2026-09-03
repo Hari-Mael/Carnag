@@ -14,6 +14,8 @@ public enum RegionMadagascar
 
 public enum TrafficVehicleType { Sprinter, SemiRemorque, SUV4x4, ZebuCart }
 
+public enum TicketPurchaseMethod { GuichetStation, EnLigneMobileMoney, AuupresDuCar }
+
 [System.Serializable]
 public struct TrafficVehicle
 {
@@ -35,11 +37,25 @@ public struct City
     public float ticketPriceAriary;
 }
 
+[System.Serializable]
+public struct ReservationInfo
+{
+    passengerName string;
+    public int daysInAdvance;
+    public TicketPurchaseMethod purchaseMethod;
+    public bool isConfirmed;
+}
+
 public class MadagascarTaxiBrousseGame : MonoBehaviour
 {
     public string routeName = "RN7 (Antananarivo - Toliara)";
     public string departureStation = "Fasan'ny Karana";
     public int departuresPerWeek = 14;
+
+    [Header("Vehicle Specifications (Cooperative Standard)")]
+    public string vehicleModel = "Mercedes-Benz Sprinter (Car 9 places à 18 places)";
+    public int maxPassengerCapacity = 18;
+    public List<string> cooperativeFleetTypes = new List<string> { "Mercedes Sprinter", "Mazda TCT", "Hyundai County", "Renault Master" };
 
     public List<City> cityList = new List<City>
     {
@@ -66,13 +82,42 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
     public float totalJourneyTimeHours = 0f;
     public bool isUnderRepair = false;
     public float repairTimeRemainingHours = 0f;
+
+    public List<ReservationInfo> passengerReservations = new List<ReservationInfo>();
     
     private int currentStep = 0;
 
     void Start()
     {
-        Debug.Log($"Route: {routeName} | Station: {departureStation} | Departures/Week: {departuresPerWeek}");
+        Debug.Log($"Route: {routeName} | Station: {departureStation} | Vehicle: {vehicleModel} | Capacity: {maxPassengerCapacity}");
         DisplayStatus();
+    }
+
+    public void BookTicket(string passengerName, int daysBeforeDeparture, TicketPurchaseMethod method)
+    {
+        if (daysBeforeDeparture >= 1 && daysBeforeDeparture <= 30)
+        {
+            if (passengerReservations.Count < maxPassengerCapacity)
+            {
+                ReservationInfo newRes = new ReservationInfo
+                {
+                    passengerName = passengerName,
+                    daysInAdvance = daysBeforeDeparture,
+                    purchaseMethod = method,
+                    isConfirmed = true
+                };
+                passengerReservations.Add(newRes);
+                Debug.Log($"Voasoratra soa aman-tsara ny anaran'i {passengerName} (Fandrosoana: {daysBeforeDeparture} andro mialoha).");
+            }
+            else
+            {
+                Debug.Log("Feno ny toerana ao anaty fiara!");
+            }
+        }
+        else
+        {
+            Debug.Log("Ny famandrihana dia azo atao manomboka 1 andro ka hatramin'ny 30 andro mialoha ny dia.");
+        }
     }
 
     public void Drive(float distanceDelta)
