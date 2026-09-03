@@ -12,6 +12,16 @@ public enum RegionMadagascar
     AlaotraMangoro, Anosy, Androy, Menabe, Bongolava, Itasy
 }
 
+public enum TrafficVehicleType { Sprinter, SemiRemorque, SUV4x4, ZebuCart }
+
+[System.Serializable]
+public struct TrafficVehicle
+{
+    public string vehicleName;
+    public TrafficVehicleType vehicleType;
+    public float currentSpeed;
+}
+
 [System.Serializable]
 public struct City
 {
@@ -38,6 +48,14 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
         new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 9.0f },
         new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 13.5f },
         new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 18.0f }
+    };
+
+    public List<TrafficVehicle> activeRoadTraffic = new List<TrafficVehicle>
+    {
+        new TrafficVehicle { vehicleName = "Sprinter Cotrans", vehicleType = TrafficVehicleType.Sprinter, currentSpeed = 70f },
+        new TrafficVehicle { vehicleName = "Camion Semi-Remorque", vehicleType = TrafficVehicleType.SemiRemorque, currentSpeed = 40f },
+        new TrafficVehicle { vehicleName = "4x4 Fanjakana", vehicleType = TrafficVehicleType.SUV4x4, currentSpeed = 85f },
+        new TrafficVehicle { vehicleName = "Sarety Omby", vehicleType = TrafficVehicleType.ZebuCart, currentSpeed = 5f }
     };
 
     public float currentAriary = 500000f;
@@ -94,9 +112,21 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
             currentAriary -= controleFee;
         }
 
+        SimulateRoadTrafficEncounters();
+
         if (fuelLevel <= 0 || vehicleHealth <= 0)
         {
             Debug.LogError("Game Over!");
+        }
+    }
+
+    public void SimulateRoadTrafficEncounters()
+    {
+        if (activeRoadTraffic.Count > 0)
+        {
+            int randomIndex = Random.Range(0, activeRoadTraffic.Count);
+            TrafficVehicle encountered = activeRoadTraffic[randomIndex];
+            Debug.Log($"Fifamoivoizana eny an-dalana: Nandalo ny {encountered.vehicleName} mandeha amin'ny hafainganam-pandeha {encountered.currentSpeed} km/h.");
         }
     }
 
