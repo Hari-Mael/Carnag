@@ -30,13 +30,14 @@ CIRCUITS = {
         "roadNumber": "RN7",
         "departureStationName": "Fasan'ny Karana",
         "departureStationDistrict": "Sud (Andoharanofotsy)",
+        "arrivalStationName": "Gare routière de Toliara",
         "cities": [
-            {"cityName": "Antananarivo", "price": 0},
-            {"cityName": "Antsirabe", "price": 25000},
-            {"cityName": "Ambositra", "price": 40000},
-            {"cityName": "Fianarantsoa", "price": 60000},
-            {"cityName": "Ihosy", "price": 90000},
-            {"cityName": "Toliara", "price": 100000},
+            {"cityName": "Antananarivo", "price": 0, "isOvernightStopover": False},
+            {"cityName": "Antsirabe", "price": 25000, "isOvernightStopover": False},
+            {"cityName": "Ambositra", "price": 40000, "isOvernightStopover": False},
+            {"cityName": "Fianarantsoa", "price": 60000, "isOvernightStopover": False},
+            {"cityName": "Ihosy", "price": 90000, "isOvernightStopover": False},
+            {"cityName": "Toliara", "price": 100000, "isOvernightStopover": False},
         ],
     },
     "rn2-est": {
@@ -45,11 +46,12 @@ CIRCUITS = {
         "roadNumber": "RN2",
         "departureStationName": "Ampasampito",
         "departureStationDistrict": "Est",
+        "arrivalStationName": "Gare routière de Toamasina",
         "cities": [
-            {"cityName": "Antananarivo", "price": 0},
-            {"cityName": "Moramanga", "price": 10000},
-            {"cityName": "Brickaville", "price": 18000},
-            {"cityName": "Toamasina", "price": 25000},
+            {"cityName": "Antananarivo", "price": 0, "isOvernightStopover": False},
+            {"cityName": "Moramanga", "price": 10000, "isOvernightStopover": False},
+            {"cityName": "Brickaville", "price": 18000, "isOvernightStopover": False},
+            {"cityName": "Toamasina", "price": 25000, "isOvernightStopover": False},
         ],
     },
     "rn4-nord": {
@@ -58,10 +60,35 @@ CIRCUITS = {
         "roadNumber": "RN4",
         "departureStationName": "Ambodivona",
         "departureStationDistrict": "Nord",
+        "arrivalStationName": "Avenue du 14 Octobre 1960 (Mahajanga)",
         "cities": [
-            {"cityName": "Antananarivo", "price": 0},
-            {"cityName": "Maevatanana", "price": 35000},
-            {"cityName": "Mahajanga", "price": 65000},
+            {"cityName": "Antananarivo", "price": 0, "isOvernightStopover": False},
+            {"cityName": "Maevatanana", "price": 35000, "isOvernightStopover": False},
+            {"cityName": "Mahajanga", "price": 65000, "isOvernightStopover": False},
+        ],
+    },
+    # RN7 jusqu'a Ihosy puis bifurcation RN13 (Ihosy -> Betroka -> Ambovombe -> Tolagnaro).
+    # Depart de la meme gare que rn7-sud: Fasan'ny Karana dessert aussi Fort-Dauphin
+    # (icimadagascar.fr, mada360.mg). Trajet reel: au moins 3-4 jours, souvent 5-6
+    # (voyagiste-madagascar.com, 2026), pour ~140 000-150 000 Ar / 20-35 USD. La RN13 est
+    # tres degradee entre Ihosy et Ambovombe (non revetue - Wikipedia RN13, lexpress.mg 2025),
+    # le troncon Ambovombe-Tolagnaro ayant ete bitume en 2025-2026 (lexpress.mg mai 2025).
+    # Distances/durees par troncon estimees: aucune source ne detaille de decoupage precis
+    # km par km, seulement les bornes de bout en bout.
+    "rn13-tolagnaro": {
+        "circuitId": "rn13-tolagnaro",
+        "circuitName": "RN7 / RN13 (Antananarivo - Fort-Dauphin / Tolagnaro)",
+        "roadNumber": "RN7 / RN13",
+        "departureStationName": "Fasan'ny Karana",
+        "departureStationDistrict": "Sud (Andoharanofotsy)",
+        "arrivalStationName": "Gare routière de Tolagnaro",
+        "cities": [
+            {"cityName": "Antananarivo", "price": 0, "isOvernightStopover": False},
+            {"cityName": "Fianarantsoa", "price": 60000, "isOvernightStopover": False},
+            {"cityName": "Ihosy", "price": 90000, "isOvernightStopover": True},
+            {"cityName": "Betroka", "price": 115000, "isOvernightStopover": True},
+            {"cityName": "Ambovombe", "price": 135000, "isOvernightStopover": True},
+            {"cityName": "Tolagnaro (Fort-Dauphin)", "price": 150000, "isOvernightStopover": False},
         ],
     },
 }
