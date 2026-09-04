@@ -1,28 +1,87 @@
 import os
 import threading
+import time
 import uuid
 
 from flask import Flask, jsonify, request
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import CheckConstraint
 
 app = Flask(__name__)
 
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024  # 16 KB, largement suffisant pour ce payload
+
+# Postgres est la source de verite pour les reservations (donnees utilisateur qui doivent
+# survivre a un redemarrage et etre partagees entre plusieurs workers). Les circuits/villes
+# restent des donnees de reference statiques en code: elles ne changent pas a l'usage et
+# n'ont pas besoin d'etre editables en base pour le perimetre actuel du jeu.
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    "CARNAG_DATABASE_URL", "postgresql+psycopg2://carnag:carnag@localhost:5432/carnag"
+)
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+db = SQLAlchemy(app)
+
 ALLOWED_ORIGINS = os.environ.get("CARNAG_ALLOWED_ORIGINS", "http://localhost:8000").split(",")
+
+_RATE_LIMIT_MAX_REQUESTS = 5
+_RATE_LIMIT_WINDOW_SECONDS = 60
+_rate_limit_hits = {}
+_rate_limit_lock = threading.Lock()
+
+
+def _is_rate_limited(client_ip):
+    now = time.monotonic()
+    with _rate_limit_lock:
+        hits = [t for t in _rate_limit_hits.get(client_ip, []) if now - t < _RATE_LIMIT_WINDOW_SECONDS]
+        if len(hits) >= _RATE_LIMIT_MAX_REQUESTS:
+            _rate_limit_hits[client_ip] = hits
+            return True
+        hits.append(now)
+        _rate_limit_hits[client_ip] = hits
+        return False
 
 
 @app.after_request
-def add_cors_headers(response):
+def add_security_headers(response):
     origin = request.headers.get("Origin")
     if origin in ALLOWED_ORIGINS:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 
-# Madagascar dispose de plusieurs gares routieres a Antananarivo, chacune dediee
-# a un axe national (source: madacamp.com/Taxi-brousse, mada360.mg, lexpress.mg).
-# Chaque circuit ci-dessous reflete cette repartition reelle plutot qu'une gare
-# unique fictive desservant tout le pays.
+# --- Modele de persistance (Postgres via SQLAlchemy) ---
+
+class Reservation(db.Model):
+    __tablename__ = "reservations"
+    __table_args__ = (
+        CheckConstraint("days_in_advance >= 1 AND days_in_advance <= 30", name="ck_days_in_advance_range"),
+    )
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    circuit_id = db.Column(db.String(64), nullable=False, index=True)
+    passenger_name = db.Column(db.String(100), nullable=False)
+    days_in_advance = db.Column(db.Integer, nullable=False)
+    destination_city = db.Column(db.String(120), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Confirmed")
+    created_at = db.Column(db.DateTime, server_default=db.func.now(), nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "circuitId": self.circuit_id,
+            "passengerName": self.passenger_name,
+            "daysInAdvance": self.days_in_advance,
+            "destinationCity": self.destination_city,
+            "status": self.status,
+        }
+
+
+# --- Donnees de reference statiques (gares/circuits/villes reels a Madagascar) ---
 CIRCUITS = {
     "rn7-sud": {
         "circuitId": "rn7-sud",
@@ -67,14 +126,6 @@ CIRCUITS = {
             {"cityName": "Mahajanga", "price": 65000, "isOvernightStopover": False},
         ],
     },
-    # RN7 jusqu'a Ihosy puis bifurcation RN13 (Ihosy -> Betroka -> Ambovombe -> Tolagnaro).
-    # Depart de la meme gare que rn7-sud: Fasan'ny Karana dessert aussi Fort-Dauphin
-    # (icimadagascar.fr, mada360.mg). Trajet reel: au moins 3-4 jours, souvent 5-6
-    # (voyagiste-madagascar.com, 2026), pour ~140 000-150 000 Ar / 20-35 USD. La RN13 est
-    # tres degradee entre Ihosy et Ambovombe (non revetue - Wikipedia RN13, lexpress.mg 2025),
-    # le troncon Ambovombe-Tolagnaro ayant ete bitume en 2025-2026 (lexpress.mg mai 2025).
-    # Distances/durees par troncon estimees: aucune source ne detaille de decoupage precis
-    # km par km, seulement les bornes de bout en bout.
     "rn13-tolagnaro": {
         "circuitId": "rn13-tolagnaro",
         "circuitName": "RN7 / RN13 (Antananarivo - Fort-Dauphin / Tolagnaro)",
@@ -95,9 +146,6 @@ CIRCUITS = {
 
 DEFAULT_CIRCUIT_ID = "rn7-sud"
 
-_reservations_db = []
-_reservations_lock = threading.Lock()
-
 MAX_PASSENGER_NAME_LEN = 100
 
 
@@ -108,6 +156,7 @@ def _circuit_summary(circuit):
         "roadNumber": circuit["roadNumber"],
         "departureStationName": circuit["departureStationName"],
         "departureStationDistrict": circuit["departureStationDistrict"],
+        "arrivalStationName": circuit["arrivalStationName"],
     }
 
 
@@ -128,6 +177,9 @@ def get_circuit_route(circuit_id):
 def create_circuit_reservation(circuit_id):
     if request.method == "OPTIONS":
         return "", 204
+
+    if _is_rate_limited(request.remote_addr):
+        return jsonify({"status": "Error", "message": "Trop de tentatives, reessayez plus tard"}), 429
 
     circuit = CIRCUITS.get(circuit_id)
     if circuit is None:
@@ -154,19 +206,33 @@ def create_circuit_reservation(circuit_id):
     if destination_city == circuit["cities"][0]["cityName"]:
         return jsonify({"status": "Error", "message": "La destination ne peut pas etre la ville de depart"}), 400
 
-    reservation = {
-        "id": str(uuid.uuid4()),
-        "circuitId": circuit_id,
-        "passengerName": passenger_name.strip(),
-        "daysInAdvance": days_in_advance,
-        "destinationCity": destination_city,
-        "status": "Confirmed",
-    }
+    reservation = Reservation(
+        circuit_id=circuit_id,
+        passenger_name=passenger_name.strip(),
+        days_in_advance=days_in_advance,
+        destination_city=destination_city,
+        status="Confirmed",
+    )
 
-    with _reservations_lock:
-        _reservations_db.append(reservation)
+    try:
+        db.session.add(reservation)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Echec de l'enregistrement de la reservation")
+        return jsonify({"status": "Error", "message": "Erreur serveur, reessayez plus tard"}), 500
 
-    return jsonify({"status": "Success", "message": "Voasoratra ny famandrihana", "data": reservation}), 201
+    return jsonify({"status": "Success", "message": "Voasoratra ny famandrihana", "data": reservation.to_dict()}), 201
+
+
+@app.route("/api/health", methods=["GET"])
+def health_check():
+    try:
+        db.session.execute(db.text("SELECT 1"))
+        return jsonify({"status": "ok", "database": "up"})
+    except Exception:
+        app.logger.exception("Echec du healthcheck base de donnees")
+        return jsonify({"status": "degraded", "database": "down"}), 503
 
 
 # --- Alias retro-compatibles (circuit RN7 par defaut) ---
@@ -179,6 +245,18 @@ def get_default_route():
 @app.route("/api/reserve", methods=["POST", "OPTIONS"])
 def create_default_reservation():
     return create_circuit_reservation(DEFAULT_CIRCUIT_ID)
+
+
+@app.cli.command("init-db")
+def init_db_command():
+    """Cree les tables manquantes. A executer explicitement (flask --app app init-db)
+    une fois Postgres joignable, jamais automatiquement a l'import: create_all() au
+    chargement du module plante l'appli si la base n'est pas encore prete (course au
+    demarrage avec plusieurs workers, ordre de demarrage docker-compose, etc.) et,
+    contrairement a des migrations Alembic versionnees, ne sait pas faire evoluer un
+    schema existant (ajout de colonne/contrainte)."""
+    db.create_all()
+    print("Tables creees (ou deja existantes).")
 
 
 if __name__ == "__main__":
