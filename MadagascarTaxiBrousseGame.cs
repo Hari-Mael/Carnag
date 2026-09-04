@@ -34,6 +34,7 @@ public struct City
     public RoadCondition conditionToNextCity;
     public bool hasPajakBarazy;
     public bool hasTaxiBrousseCooperativeQueue;
+    public bool isOvernightStopover;
     public float estimatedTravelDurationHours;
     public long ticketPriceAriary;
 }
@@ -64,6 +65,7 @@ public class RouteCircuit
     public string roadNumber;
     public string departureStationName;
     public string departureStationDistrict;
+    public string arrivalStationName;
     public List<City> cities;
 }
 
@@ -91,14 +93,15 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
             roadNumber = "RN7",
             departureStationName = "Fasan'ny Karana",
             departureStationDistrict = "Sud (Andoharanofotsy)",
+            arrivalStationName = "Gare routière de Toliara",
             cities = new List<City>
             {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Antsirabe", region = RegionMadagascar.Vakinankaratra, distanceFromStart = 170f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 3.5f, ticketPriceAriary = 25000L },
-                new City { cityName = "Ambositra", region = RegionMadagascar.AmoronIMania, distanceFromStart = 250f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 5.5f, ticketPriceAriary = 40000L },
-                new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
-                new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
-                new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 100000L }
+                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                new City { cityName = "Antsirabe", region = RegionMadagascar.Vakinankaratra, distanceFromStart = 170f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 3.5f, ticketPriceAriary = 25000L },
+                new City { cityName = "Ambositra", region = RegionMadagascar.AmoronIMania, distanceFromStart = 250f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 5.5f, ticketPriceAriary = 40000L },
+                new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
+                new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
+                new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 100000L }
             }
         },
         new RouteCircuit
@@ -108,12 +111,13 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
             roadNumber = "RN2",
             departureStationName = "Ampasampito",
             departureStationDistrict = "Est",
+            arrivalStationName = "Gare routière de Toamasina",
             cities = new List<City>
             {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Moramanga", region = RegionMadagascar.AlaotraMangoro, distanceFromStart = 110f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 2.5f, ticketPriceAriary = 10000L },
-                new City { cityName = "Brickaville", region = RegionMadagascar.Atsinanana, distanceFromStart = 280f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, estimatedTravelDurationHours = 5.0f, ticketPriceAriary = 18000L },
-                new City { cityName = "Toamasina", region = RegionMadagascar.Atsinanana, distanceFromStart = 369f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 7.0f, ticketPriceAriary = 25000L }
+                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                new City { cityName = "Moramanga", region = RegionMadagascar.AlaotraMangoro, distanceFromStart = 110f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 2.5f, ticketPriceAriary = 10000L },
+                new City { cityName = "Brickaville", region = RegionMadagascar.Atsinanana, distanceFromStart = 280f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 5.0f, ticketPriceAriary = 18000L },
+                new City { cityName = "Toamasina", region = RegionMadagascar.Atsinanana, distanceFromStart = 369f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 7.0f, ticketPriceAriary = 25000L }
             }
         },
         new RouteCircuit
@@ -123,11 +127,38 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
             roadNumber = "RN4",
             departureStationName = "Ambodivona",
             departureStationDistrict = "Nord",
+            arrivalStationName = "Avenue du 14 Octobre 1960 (Mahajanga)",
             cities = new List<City>
             {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Maevatanana", region = RegionMadagascar.Betsiboka, distanceFromStart = 330f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 6.0f, ticketPriceAriary = 35000L },
-                new City { cityName = "Mahajanga", region = RegionMadagascar.Boeny, distanceFromStart = 570f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, estimatedTravelDurationHours = 11.0f, ticketPriceAriary = 65000L }
+                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                new City { cityName = "Maevatanana", region = RegionMadagascar.Betsiboka, distanceFromStart = 330f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 6.0f, ticketPriceAriary = 35000L },
+                new City { cityName = "Mahajanga", region = RegionMadagascar.Boeny, distanceFromStart = 570f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 11.0f, ticketPriceAriary = 65000L }
+            }
+        },
+        // RN7 jusqu'a Ihosy puis bifurcation sur la RN13 (Ihosy -> Betroka -> Ambovombe -> Tolagnaro).
+        // Depart de la meme gare que le circuit RN7 (Fasan'ny Karana dessert aussi Fort-Dauphin,
+        // cf. icimadagascar.fr et mada360.mg). Trajet reel: au moins 3-4 jours, souvent 5-6
+        // (voyagiste-madagascar.com, 2026), pour ~140 000-150 000 Ar / 20-35 USD. La RN13 est
+        // en tres mauvais etat entre Ihosy et Ambovombe (non revetue, cf. Wikipedia RN13 /
+        // lexpress.mg 2025), le troncon Ambovombe-Tolagnaro ayant ete bitume en 2025-2026
+        // (lexpress.mg mai 2025). Les distances/duree par tronçon sont des estimations: aucune
+        // source ne donne un decoupage precis km par km, seulement les bornes de bout en bout.
+        new RouteCircuit
+        {
+            circuitId = "rn13-tolagnaro",
+            circuitName = "RN7 / RN13 (Antananarivo - Fort-Dauphin / Tolagnaro)",
+            roadNumber = "RN7 / RN13",
+            departureStationName = "Fasan'ny Karana",
+            departureStationDistrict = "Sud (Andoharanofotsy)",
+            arrivalStationName = "Gare routière de Tolagnaro",
+            cities = new List<City>
+            {
+                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
+                new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
+                new City { cityName = "Betroka", region = RegionMadagascar.Ihorombe, distanceFromStart = 718f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 115000L },
+                new City { cityName = "Ambovombe", region = RegionMadagascar.Androy, distanceFromStart = 981f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 27.0f, ticketPriceAriary = 135000L },
+                new City { cityName = "Tolagnaro (Fort-Dauphin)", region = RegionMadagascar.Anosy, distanceFromStart = 1095f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 28.5f, ticketPriceAriary = 150000L }
             }
         }
     };
@@ -285,6 +316,13 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
         Debug.Log($"Fiantsorohana sakafo mandritra ny {breakDuration:F1} ora eny an-dalana.");
     }
 
+    public void TakeOvernightStop()
+    {
+        float stopDuration = Random.Range(9.0f, 14.0f);
+        totalJourneyTimeHours += stopDuration;
+        Debug.Log($"Fijanonana alina noho ny fahasarotan'ny lalana ({stopDuration:F1} ora).");
+    }
+
     public void CheckMechanicalBreakdown()
     {
         if (vehicleHealth < 60f && Random.value < 0.25f)
@@ -351,6 +389,11 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
         if (currentStep < cityList.Count - 1)
         {
             TakeMealBreak();
+        }
+
+        if (arrived.isOvernightStopover)
+        {
+            TakeOvernightStop();
         }
 
         Debug.Log($"Arrived at {arrived.cityName}. Total journey time: {totalJourneyTimeHours:F1} hours.");
