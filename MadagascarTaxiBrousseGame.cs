@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -16,6 +17,8 @@ public enum RegionMadagascar
 public enum TrafficVehicleType { Sprinter, SemiRemorque, SUV4x4, ZebuCart }
 
 public enum TicketPurchaseMethod { GuichetStation, EnLigneMobileMoney, AuupresDuCar }
+
+public enum LogLevel { Info, Warning, Error }
 
 [System.Serializable]
 public struct TrafficVehicle
@@ -50,14 +53,13 @@ public struct ReservationInfo
     public int destinationCityIndex;
 }
 
-// Madagascar ne dispose pas d'une gare routiere unique: chaque axe national part
-// d'une gare dediee a Antananarivo (source: madacamp.com/Taxi-brousse, mada360.mg).
-//   - RN7 (Sud/Sud-Ouest)      -> Fasan'ny Karana
-//   - RN2 (Est, vers Toamasina) -> Ampasampito
-//   - RN4 (Nord, vers Mahajanga) -> Ambodivona
-// Un circuit encapsule donc sa propre gare de depart et sa propre liste de villes,
-// au lieu d'un unique cityList global partage par tout le jeu.
-[System.Serializable]
+// =====================================================================================
+// COUCHE DONNEES (POCO) — consommee uniquement par TaxiBrousseSimulation.
+// Aucune dependance UnityEngine ici, en dehors de [System.Serializable] (namespace
+// System, pas UnityEngine) pour permettre l'edition en Inspector des champs qui en
+// heritent le cas echeant. Voir RouteCircuitDefinition plus bas pour la version
+// "authoring" (ScriptableObject, editable dans l'Inspector) qui se convertit en RouteCircuit.
+// =====================================================================================
 public class RouteCircuit
 {
     public string circuitId;
@@ -69,181 +71,133 @@ public class RouteCircuit
     public List<City> cities;
 }
 
-public class MadagascarTaxiBrousseGame : MonoBehaviour
+// =====================================================================================
+// COUCHE LOGIQUE (C# pur) — zero dependance UnityEngine. Testable dans un projet
+// NUnit/xUnit classique (hors Unity Test Runner) en injectant un IRandomProvider factice
+// pour un comportement deterministe. La communication vers l'exterieur (logs, UI) passe
+// par l'evenement OnLog plutot que par Debug.Log, pour rester agnostique du moteur.
+// =====================================================================================
+public interface IRandomProvider
 {
-    [Header("Vehicle Specifications (Cooperative Standard)")]
-    public string vehicleModel = "Mercedes-Benz Sprinter (Car 9 places à 18 places)";
-    public int maxPassengerCapacity = 18;
-    public List<string> cooperativeFleetTypes = new List<string> { "Mercedes Sprinter", "Mazda TCT", "Hyundai County", "Renault Master" };
+    float Range(float min, float max);
+    float Value { get; }
+}
 
-    public List<TrafficVehicle> activeRoadTraffic = new List<TrafficVehicle>
+// Implementation par defaut sans dependance UnityEngine (utilisable hors Unity, ex. tests).
+public class SystemRandomProvider : IRandomProvider
+{
+    private readonly System.Random random;
+
+    public SystemRandomProvider(int? seed = null)
     {
-        new TrafficVehicle { vehicleName = "Sprinter Cotrans", vehicleType = TrafficVehicleType.Sprinter, currentSpeed = 70f },
-        new TrafficVehicle { vehicleName = "Camion Semi-Remorque", vehicleType = TrafficVehicleType.SemiRemorque, currentSpeed = 40f },
-        new TrafficVehicle { vehicleName = "4x4 Fanjakana", vehicleType = TrafficVehicleType.SUV4x4, currentSpeed = 85f },
-        new TrafficVehicle { vehicleName = "Sarety Omby", vehicleType = TrafficVehicleType.ZebuCart, currentSpeed = 5f }
-    };
+        random = seed.HasValue ? new System.Random(seed.Value) : new System.Random();
+    }
 
-    public List<RouteCircuit> availableCircuits = new List<RouteCircuit>
-    {
-        new RouteCircuit
-        {
-            circuitId = "rn7-sud",
-            circuitName = "RN7 (Antananarivo - Toliara)",
-            roadNumber = "RN7",
-            departureStationName = "Fasan'ny Karana",
-            departureStationDistrict = "Sud (Andoharanofotsy)",
-            arrivalStationName = "Gare routière de Toliara",
-            cities = new List<City>
-            {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Antsirabe", region = RegionMadagascar.Vakinankaratra, distanceFromStart = 170f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 3.5f, ticketPriceAriary = 25000L },
-                new City { cityName = "Ambositra", region = RegionMadagascar.AmoronIMania, distanceFromStart = 250f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 5.5f, ticketPriceAriary = 40000L },
-                new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
-                new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
-                new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 100000L }
-            }
-        },
-        new RouteCircuit
-        {
-            circuitId = "rn2-est",
-            circuitName = "RN2 (Antananarivo - Toamasina)",
-            roadNumber = "RN2",
-            departureStationName = "Ampasampito",
-            departureStationDistrict = "Est",
-            arrivalStationName = "Gare routière de Toamasina",
-            cities = new List<City>
-            {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Moramanga", region = RegionMadagascar.AlaotraMangoro, distanceFromStart = 110f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 2.5f, ticketPriceAriary = 10000L },
-                new City { cityName = "Brickaville", region = RegionMadagascar.Atsinanana, distanceFromStart = 280f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 5.0f, ticketPriceAriary = 18000L },
-                new City { cityName = "Toamasina", region = RegionMadagascar.Atsinanana, distanceFromStart = 369f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 7.0f, ticketPriceAriary = 25000L }
-            }
-        },
-        new RouteCircuit
-        {
-            circuitId = "rn4-nord",
-            circuitName = "RN4 (Antananarivo - Mahajanga)",
-            roadNumber = "RN4",
-            departureStationName = "Ambodivona",
-            departureStationDistrict = "Nord",
-            arrivalStationName = "Avenue du 14 Octobre 1960 (Mahajanga)",
-            cities = new List<City>
-            {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Maevatanana", region = RegionMadagascar.Betsiboka, distanceFromStart = 330f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 6.0f, ticketPriceAriary = 35000L },
-                new City { cityName = "Mahajanga", region = RegionMadagascar.Boeny, distanceFromStart = 570f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 11.0f, ticketPriceAriary = 65000L }
-            }
-        },
-        // RN7 jusqu'a Ihosy puis bifurcation sur la RN13 (Ihosy -> Betroka -> Ambovombe -> Tolagnaro).
-        // Depart de la meme gare que le circuit RN7 (Fasan'ny Karana dessert aussi Fort-Dauphin,
-        // cf. icimadagascar.fr et mada360.mg). Trajet reel: au moins 3-4 jours, souvent 5-6
-        // (voyagiste-madagascar.com, 2026), pour ~140 000-150 000 Ar / 20-35 USD. La RN13 est
-        // en tres mauvais etat entre Ihosy et Ambovombe (non revetue, cf. Wikipedia RN13 /
-        // lexpress.mg 2025), le troncon Ambovombe-Tolagnaro ayant ete bitume en 2025-2026
-        // (lexpress.mg mai 2025). Les distances/duree par tronçon sont des estimations: aucune
-        // source ne donne un decoupage precis km par km, seulement les bornes de bout en bout.
-        new RouteCircuit
-        {
-            circuitId = "rn13-tolagnaro",
-            circuitName = "RN7 / RN13 (Antananarivo - Fort-Dauphin / Tolagnaro)",
-            roadNumber = "RN7 / RN13",
-            departureStationName = "Fasan'ny Karana",
-            departureStationDistrict = "Sud (Andoharanofotsy)",
-            arrivalStationName = "Gare routière de Tolagnaro",
-            cities = new List<City>
-            {
-                new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
-                new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
-                new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
-                new City { cityName = "Betroka", region = RegionMadagascar.Ihorombe, distanceFromStart = 718f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 115000L },
-                new City { cityName = "Ambovombe", region = RegionMadagascar.Androy, distanceFromStart = 981f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 27.0f, ticketPriceAriary = 135000L },
-                new City { cityName = "Tolagnaro (Fort-Dauphin)", region = RegionMadagascar.Anosy, distanceFromStart = 1095f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 28.5f, ticketPriceAriary = 150000L }
-            }
-        }
-    };
+    public float Range(float min, float max) => (float)(min + random.NextDouble() * (max - min));
+    public float Value => (float)random.NextDouble();
+}
 
-    public RouteCircuit ActiveCircuit { get; private set; }
-    public List<City> cityList => ActiveCircuit.cities;
-    public string routeName => ActiveCircuit.circuitName;
-    public string departureStation => ActiveCircuit.departureStationName;
-
-    public long currentAriary = 500000L;
-    public float fuelLevel = 100f;
-    public float vehicleHealth = 100f;
-    public float totalJourneyTimeHours = 0f;
-    public bool isUnderRepair = false;
-    public float repairTimeRemainingHours = 0f;
-    public bool isGameOver = false;
-
-    public List<ReservationInfo> passengerReservations = new List<ReservationInfo>();
-
-    public int passengerCount => passengerReservations.Count;
-
-    private int currentStep = 0;
+public class TaxiBrousseSimulation
+{
     private const long StartingAriary = 500000L;
     private const long ControlFeeAriary = 25000L;
     private const long CooperativeQueueFeeAriary = 15000L;
 
-    void Start()
+    private readonly IRandomProvider random;
+    private readonly int maxPassengerCapacity;
+    private int currentStep;
+
+    public event Action<LogLevel, string> OnLog;
+
+    public List<RouteCircuit> AvailableCircuits { get; }
+    public RouteCircuit ActiveCircuit { get; private set; }
+    public List<City> CityList => ActiveCircuit.cities;
+
+    public long CurrentAriary { get; private set; } = StartingAriary;
+    public float FuelLevel { get; private set; } = 100f;
+    public float VehicleHealth { get; private set; } = 100f;
+    public float TotalJourneyTimeHours { get; private set; } = 0f;
+    public bool IsUnderRepair { get; private set; } = false;
+    public float RepairTimeRemainingHours { get; private set; } = 0f;
+    public bool IsGameOver { get; private set; } = false;
+    public List<ReservationInfo> PassengerReservations { get; } = new List<ReservationInfo>();
+    public int PassengerCount => PassengerReservations.Count;
+
+    public TaxiBrousseSimulation(List<RouteCircuit> availableCircuits, int maxPassengerCapacity, IRandomProvider randomProvider = null)
     {
-        SelectCircuit(availableCircuits[0].circuitId);
+        AvailableCircuits = availableCircuits ?? throw new ArgumentNullException(nameof(availableCircuits));
+        if (AvailableCircuits.Count == 0)
+        {
+            throw new ArgumentException("Il faut au moins un circuit disponible.", nameof(availableCircuits));
+        }
+
+        this.maxPassengerCapacity = maxPassengerCapacity;
+        random = randomProvider ?? new SystemRandomProvider();
+        SelectCircuit(AvailableCircuits[0].circuitId);
     }
+
+    private void Log(LogLevel level, string message) => OnLog?.Invoke(level, message);
 
     public bool SelectCircuit(string circuitId)
     {
-        RouteCircuit circuit = availableCircuits.FirstOrDefault(c => c.circuitId == circuitId);
+        RouteCircuit circuit = AvailableCircuits.FirstOrDefault(c => c.circuitId == circuitId);
         if (circuit == null)
         {
-            Debug.LogWarning($"Circuit tsy fantatra: {circuitId}");
+            Log(LogLevel.Warning, $"Circuit tsy fantatra: {circuitId}");
             return false;
         }
 
         ActiveCircuit = circuit;
         currentStep = 0;
-        currentAriary = StartingAriary;
-        fuelLevel = 100f;
-        vehicleHealth = 100f;
-        totalJourneyTimeHours = 0f;
-        isUnderRepair = false;
-        repairTimeRemainingHours = 0f;
-        isGameOver = false;
-        passengerReservations.Clear();
+        CurrentAriary = StartingAriary;
+        FuelLevel = 100f;
+        VehicleHealth = 100f;
+        TotalJourneyTimeHours = 0f;
+        IsUnderRepair = false;
+        RepairTimeRemainingHours = 0f;
+        IsGameOver = false;
+        PassengerReservations.Clear();
 
-        Debug.Log($"Circuit: {circuit.circuitName} ({circuit.roadNumber}) | Gare: {circuit.departureStationName}, {circuit.departureStationDistrict} | Vehicle: {vehicleModel} | Capacity: {maxPassengerCapacity}");
-        DisplayStatus();
+        Log(LogLevel.Info, $"Circuit: {circuit.circuitName} ({circuit.roadNumber}) | Depart: {circuit.departureStationName}, {circuit.departureStationDistrict} | Arrivee: {circuit.arrivalStationName}");
+        LogStatus();
         return true;
     }
 
     public bool BookTicket(string passengerName, int daysBeforeDeparture, TicketPurchaseMethod method, int destinationCityIndex)
     {
+        if (IsGameOver)
+        {
+            Log(LogLevel.Warning, "Tsy azo atao ny famandrihana rehefa vita ny lalao.");
+            return false;
+        }
+
         if (string.IsNullOrWhiteSpace(passengerName))
         {
-            Debug.LogWarning("Anarana mpandeha tsy mety.");
+            Log(LogLevel.Warning, "Anarana mpandeha tsy mety.");
             return false;
         }
 
         if (daysBeforeDeparture < 1 || daysBeforeDeparture > 30)
         {
-            Debug.Log("Ny famandrihana dia azo atao manomboka 1 andro ka hatramin'ny 30 andro mialoha ny dia.");
+            Log(LogLevel.Info, "Ny famandrihana dia azo atao manomboka 1 andro ka hatramin'ny 30 andro mialoha ny dia.");
             return false;
         }
 
-        if (destinationCityIndex <= currentStep || destinationCityIndex >= cityList.Count)
+        if (destinationCityIndex <= currentStep || destinationCityIndex >= CityList.Count)
         {
-            Debug.LogWarning("Toerana fidirana tsy mety.");
+            Log(LogLevel.Warning, "Toerana fidirana tsy mety.");
             return false;
         }
 
-        if (passengerReservations.Count >= maxPassengerCapacity)
+        if (PassengerReservations.Count >= maxPassengerCapacity)
         {
-            Debug.Log("Feno ny toerana ao anaty fiara!");
+            Log(LogLevel.Info, "Feno ny toerana ao anaty fiara!");
             return false;
         }
 
-        long ticketPrice = cityList[destinationCityIndex].ticketPriceAriary - cityList[currentStep].ticketPriceAriary;
+        long ticketPrice = CityList[destinationCityIndex].ticketPriceAriary - CityList[currentStep].ticketPriceAriary;
 
-        ReservationInfo newRes = new ReservationInfo
+        PassengerReservations.Add(new ReservationInfo
         {
             passengerName = passengerName,
             daysInAdvance = daysBeforeDeparture,
@@ -251,23 +205,22 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
             isConfirmed = true,
             ticketPricePaidAriary = ticketPrice,
             destinationCityIndex = destinationCityIndex
-        };
-        passengerReservations.Add(newRes);
-        currentAriary += ticketPrice;
-        Debug.Log($"Voasoratra soa aman-tsara ny anaran'i {passengerName} (Fandrosoana: {daysBeforeDeparture} andro mialoha, Vidiny: {ticketPrice} Ar).");
+        });
+        CurrentAriary += ticketPrice;
+        Log(LogLevel.Info, $"Voasoratra soa aman-tsara ny anaran'i {passengerName} (Fandrosoana: {daysBeforeDeparture} andro mialoha, Vidiny: {ticketPrice} Ar).");
         return true;
     }
 
     public void Drive(float distanceDelta)
     {
-        if (isGameOver || isUnderRepair || distanceDelta <= 0f || currentStep >= cityList.Count - 1)
+        if (IsGameOver || IsUnderRepair || distanceDelta <= 0f || currentStep >= CityList.Count - 1)
         {
             return;
         }
 
-        City targetCity = cityList[currentStep + 1];
-        float damageMultiplier = 1f;
-        float fuelConsumptionMultiplier = 1f;
+        City targetCity = CityList[currentStep + 1];
+        float damageMultiplier;
+        float fuelConsumptionMultiplier;
 
         switch (targetCity.conditionToNextCity)
         {
@@ -290,62 +243,77 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
                 break;
         }
 
-        fuelLevel = Mathf.Clamp(fuelLevel - distanceDelta * 0.05f * fuelConsumptionMultiplier, 0f, 100f);
-        vehicleHealth = Mathf.Clamp(vehicleHealth - distanceDelta * 0.02f * damageMultiplier, 0f, 100f);
-        totalJourneyTimeHours += (distanceDelta / 50f);
+        FuelLevel = Clamp(FuelLevel - distanceDelta * 0.05f * fuelConsumptionMultiplier, 0f, 100f);
+        VehicleHealth = Clamp(VehicleHealth - distanceDelta * 0.02f * damageMultiplier, 0f, 100f);
+        TotalJourneyTimeHours += distanceDelta / 50f;
 
         if (targetCity.hasPajakBarazy)
         {
-            currentAriary -= ControlFeeAriary;
+            CurrentAriary -= ControlFeeAriary;
         }
 
         SimulateRoadTrafficEncounters();
         CheckMechanicalBreakdown();
 
-        if (fuelLevel <= 0f || vehicleHealth <= 0f)
+        if (FuelLevel <= 0f || VehicleHealth <= 0f)
         {
-            isGameOver = true;
-            Debug.LogError("Game Over!");
+            IsGameOver = true;
+            Log(LogLevel.Error, "Game Over!");
         }
     }
 
     public void TakeMealBreak()
     {
-        float breakDuration = Random.Range(1.0f, 1.5f);
-        totalJourneyTimeHours += breakDuration;
-        Debug.Log($"Fiantsorohana sakafo mandritra ny {breakDuration:F1} ora eny an-dalana.");
+        if (IsGameOver)
+        {
+            return;
+        }
+
+        float breakDuration = random.Range(1.0f, 1.5f);
+        TotalJourneyTimeHours += breakDuration;
+        Log(LogLevel.Info, $"Fiantsorohana sakafo mandritra ny {breakDuration:F1} ora eny an-dalana.");
     }
 
     public void TakeOvernightStop()
     {
-        float stopDuration = Random.Range(9.0f, 14.0f);
-        totalJourneyTimeHours += stopDuration;
-        Debug.Log($"Fijanonana alina noho ny fahasarotan'ny lalana ({stopDuration:F1} ora).");
+        if (IsGameOver)
+        {
+            return;
+        }
+
+        float stopDuration = random.Range(9.0f, 14.0f);
+        TotalJourneyTimeHours += stopDuration;
+        Log(LogLevel.Info, $"Fijanonana alina noho ny fahasarotan'ny lalana ({stopDuration:F1} ora).");
     }
 
     public void CheckMechanicalBreakdown()
     {
-        if (vehicleHealth < 60f && Random.value < 0.25f)
+        if (IsGameOver)
         {
-            float repairDuration = Random.Range(3.0f, 24.0f);
-            isUnderRepair = true;
-            repairTimeRemainingHours = repairDuration;
-            totalJourneyTimeHours += repairDuration;
-            Debug.LogError($"Simba ny fiara! Fotoana ilaina amin'ny fanamboarana azy: {repairDuration:F1} ora.");
+            return;
+        }
+
+        if (VehicleHealth < 60f && random.Value < 0.25f)
+        {
+            float repairDuration = random.Range(3.0f, 24.0f);
+            IsUnderRepair = true;
+            RepairTimeRemainingHours = repairDuration;
+            TotalJourneyTimeHours += repairDuration;
+            Log(LogLevel.Error, $"Simba ny fiara! Fotoana ilaina amin'ny fanamboarana azy: {repairDuration:F1} ora.");
         }
     }
 
     public void AdvanceRepairTime(float hoursElapsed)
     {
-        if (!isUnderRepair || hoursElapsed <= 0f)
+        if (!IsUnderRepair || hoursElapsed <= 0f)
         {
             return;
         }
 
-        repairTimeRemainingHours -= hoursElapsed;
-        totalJourneyTimeHours += hoursElapsed;
+        RepairTimeRemainingHours -= hoursElapsed;
+        TotalJourneyTimeHours += hoursElapsed;
 
-        if (repairTimeRemainingHours <= 0f)
+        if (RepairTimeRemainingHours <= 0f)
         {
             ResolveRepair();
         }
@@ -353,40 +321,43 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
 
     private void ResolveRepair()
     {
-        isUnderRepair = false;
-        repairTimeRemainingHours = 0f;
-        vehicleHealth = Mathf.Clamp(vehicleHealth + 30f, 0f, 100f);
-        Debug.Log("Vita ny fanamboarana ny fiara ary afaka mandeha indray.");
+        IsUnderRepair = false;
+        RepairTimeRemainingHours = 0f;
+        VehicleHealth = Clamp(VehicleHealth + 30f, 0f, 100f);
+        Log(LogLevel.Info, "Vita ny fanamboarana ny fiara ary afaka mandeha indray.");
     }
 
-    public void SimulateRoadTrafficEncounters()
+    public void SimulateRoadTrafficEncounters(List<TrafficVehicle> activeRoadTraffic = null)
     {
-        if (activeRoadTraffic.Count > 0)
+        if (activeRoadTraffic == null || activeRoadTraffic.Count == 0)
         {
-            int randomIndex = Random.Range(0, activeRoadTraffic.Count);
-            TrafficVehicle encountered = activeRoadTraffic[randomIndex];
-            Debug.Log($"Fifamoivoizana eny an-dalana: Nandalo ny {encountered.vehicleName} mandeha amin'ny hafainganam-pandeha {encountered.currentSpeed} km/h.");
+            return;
         }
+
+        int randomIndex = (int)Math.Floor(random.Range(0, activeRoadTraffic.Count));
+        randomIndex = Math.Min(randomIndex, activeRoadTraffic.Count - 1);
+        TrafficVehicle encountered = activeRoadTraffic[randomIndex];
+        Log(LogLevel.Info, $"Fifamoivoizana eny an-dalana: Nandalo ny {encountered.vehicleName} mandeha amin'ny hafainganam-pandeha {encountered.currentSpeed} km/h.");
     }
 
     public void ArriveAtCity()
     {
-        if (isGameOver || isUnderRepair || currentStep >= cityList.Count - 1)
+        if (IsGameOver || IsUnderRepair || currentStep >= CityList.Count - 1)
         {
             return;
         }
 
         currentStep++;
-        City arrived = cityList[currentStep];
+        City arrived = CityList[currentStep];
 
-        passengerReservations.RemoveAll(r => r.destinationCityIndex == currentStep);
+        PassengerReservations.RemoveAll(r => r.destinationCityIndex == currentStep);
 
         if (arrived.hasTaxiBrousseCooperativeQueue)
         {
-            currentAriary -= CooperativeQueueFeeAriary;
+            CurrentAriary -= CooperativeQueueFeeAriary;
         }
 
-        if (currentStep < cityList.Count - 1)
+        if (currentStep < CityList.Count - 1)
         {
             TakeMealBreak();
         }
@@ -396,12 +367,200 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
             TakeOvernightStop();
         }
 
-        Debug.Log($"Arrived at {arrived.cityName}. Total journey time: {totalJourneyTimeHours:F1} hours.");
-        DisplayStatus();
+        Log(LogLevel.Info, $"Arrived at {arrived.cityName}. Total journey time: {TotalJourneyTimeHours:F1} hours.");
+        LogStatus();
     }
 
-    public void DisplayStatus()
+    public void LogStatus()
     {
-        Debug.Log($"Circuit: {ActiveCircuit.circuitName} | Ariary: {currentAriary} | Fuel: {fuelLevel}% | Health: {vehicleHealth}% | Passengers: {passengerCount} | Total Time: {totalJourneyTimeHours:F1}h");
+        Log(LogLevel.Info, $"Circuit: {ActiveCircuit.circuitName} | Ariary: {CurrentAriary} | Fuel: {FuelLevel}% | Health: {VehicleHealth}% | Passengers: {PassengerCount} | Total Time: {TotalJourneyTimeHours:F1}h");
     }
+
+    private static float Clamp(float value, float min, float max) => value < min ? min : (value > max ? max : value);
+}
+
+// =====================================================================================
+// COUCHE UNITY (authoring + presentation) — seule cette section reference UnityEngine.
+// =====================================================================================
+
+[CreateAssetMenu(fileName = "RouteCircuitDefinition", menuName = "Carnag/Route Circuit")]
+public class RouteCircuitDefinition : ScriptableObject
+{
+    public string circuitId;
+    public string circuitName;
+    public string roadNumber;
+    public string departureStationName;
+    public string departureStationDistrict;
+    public string arrivalStationName;
+    public List<City> cities = new List<City>();
+
+    public RouteCircuit ToRuntimeCircuit()
+    {
+        return new RouteCircuit
+        {
+            circuitId = circuitId,
+            circuitName = circuitName,
+            roadNumber = roadNumber,
+            departureStationName = departureStationName,
+            departureStationDistrict = departureStationDistrict,
+            arrivalStationName = arrivalStationName,
+            cities = new List<City>(cities)
+        };
+    }
+
+    public static RouteCircuitDefinition CreateRuntime(string circuitId, string circuitName, string roadNumber, string departureStationName, string departureStationDistrict, string arrivalStationName, List<City> cities)
+    {
+        var definition = CreateInstance<RouteCircuitDefinition>();
+        definition.circuitId = circuitId;
+        definition.circuitName = circuitName;
+        definition.roadNumber = roadNumber;
+        definition.departureStationName = departureStationName;
+        definition.departureStationDistrict = departureStationDistrict;
+        definition.arrivalStationName = arrivalStationName;
+        definition.cities = cities;
+        return definition;
+    }
+}
+
+public static class DefaultCircuitCatalog
+{
+    public static List<RouteCircuitDefinition> BuildAll()
+    {
+        return new List<RouteCircuitDefinition>
+        {
+            RouteCircuitDefinition.CreateRuntime(
+                "rn7-sud", "RN7 (Antananarivo - Toliara)", "RN7",
+                "Fasan'ny Karana", "Sud (Andoharanofotsy)", "Gare routière de Toliara",
+                new List<City>
+                {
+                    new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                    new City { cityName = "Antsirabe", region = RegionMadagascar.Vakinankaratra, distanceFromStart = 170f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 3.5f, ticketPriceAriary = 25000L },
+                    new City { cityName = "Ambositra", region = RegionMadagascar.AmoronIMania, distanceFromStart = 250f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 5.5f, ticketPriceAriary = 40000L },
+                    new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
+                    new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
+                    new City { cityName = "Toliara", region = RegionMadagascar.AtsimoAndrefana, distanceFromStart = 900f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 100000L }
+                }),
+            RouteCircuitDefinition.CreateRuntime(
+                "rn2-est", "RN2 (Antananarivo - Toamasina)", "RN2",
+                "Ampasampito", "Est", "Gare routière de Toamasina",
+                new List<City>
+                {
+                    new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                    new City { cityName = "Moramanga", region = RegionMadagascar.AlaotraMangoro, distanceFromStart = 110f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 2.5f, ticketPriceAriary = 10000L },
+                    new City { cityName = "Brickaville", region = RegionMadagascar.Atsinanana, distanceFromStart = 280f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = false, isOvernightStopover = false, estimatedTravelDurationHours = 5.0f, ticketPriceAriary = 18000L },
+                    new City { cityName = "Toamasina", region = RegionMadagascar.Atsinanana, distanceFromStart = 369f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 7.0f, ticketPriceAriary = 25000L }
+                }),
+            RouteCircuitDefinition.CreateRuntime(
+                "rn4-nord", "RN4 (Antananarivo - Mahajanga)", "RN4",
+                "Ambodivona", "Nord", "Avenue du 14 Octobre 1960 (Mahajanga)",
+                new List<City>
+                {
+                    new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                    new City { cityName = "Maevatanana", region = RegionMadagascar.Betsiboka, distanceFromStart = 330f, conditionToNextCity = RoadCondition.Bumpy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 6.0f, ticketPriceAriary = 35000L },
+                    new City { cityName = "Mahajanga", region = RegionMadagascar.Boeny, distanceFromStart = 570f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 11.0f, ticketPriceAriary = 65000L }
+                }),
+            RouteCircuitDefinition.CreateRuntime(
+                "rn13-tolagnaro", "RN7 / RN13 (Antananarivo - Fort-Dauphin / Tolagnaro)", "RN7 / RN13",
+                "Fasan'ny Karana", "Sud (Andoharanofotsy)", "Gare routière de Tolagnaro",
+                new List<City>
+                {
+                    new City { cityName = "Antananarivo", region = RegionMadagascar.Analamanga, distanceFromStart = 0f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = false, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 0f, ticketPriceAriary = 0L },
+                    new City { cityName = "Fianarantsoa", region = RegionMadagascar.HauteMatsiatra, distanceFromStart = 410f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 9.0f, ticketPriceAriary = 60000L },
+                    new City { cityName = "Ihosy", region = RegionMadagascar.Ihorombe, distanceFromStart = 600f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 13.5f, ticketPriceAriary = 90000L },
+                    new City { cityName = "Betroka", region = RegionMadagascar.Ihorombe, distanceFromStart = 718f, conditionToNextCity = RoadCondition.Potholes, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 18.0f, ticketPriceAriary = 115000L },
+                    new City { cityName = "Ambovombe", region = RegionMadagascar.Androy, distanceFromStart = 981f, conditionToNextCity = RoadCondition.Muddy, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = true, estimatedTravelDurationHours = 27.0f, ticketPriceAriary = 135000L },
+                    new City { cityName = "Tolagnaro (Fort-Dauphin)", region = RegionMadagascar.Anosy, distanceFromStart = 1095f, conditionToNextCity = RoadCondition.Tarmac, hasPajakBarazy = true, hasTaxiBrousseCooperativeQueue = true, isOvernightStopover = false, estimatedTravelDurationHours = 28.5f, ticketPriceAriary = 150000L }
+                })
+        };
+    }
+}
+
+public class UnityEngineRandomProvider : IRandomProvider
+{
+    public float Range(float min, float max) => UnityEngine.Random.Range(min, max);
+    public float Value => UnityEngine.Random.value;
+}
+
+public class MadagascarTaxiBrousseGame : MonoBehaviour
+{
+    [Header("Vehicle Specifications (Cooperative Standard)")]
+    public string vehicleModel = "Mercedes-Benz Sprinter (Car 9 places à 18 places)";
+    public int maxPassengerCapacity = 18;
+    public List<string> cooperativeFleetTypes = new List<string> { "Mercedes Sprinter", "Mazda TCT", "Hyundai County", "Renault Master" };
+
+    public List<TrafficVehicle> activeRoadTraffic = new List<TrafficVehicle>
+    {
+        new TrafficVehicle { vehicleName = "Sprinter Cotrans", vehicleType = TrafficVehicleType.Sprinter, currentSpeed = 70f },
+        new TrafficVehicle { vehicleName = "Camion Semi-Remorque", vehicleType = TrafficVehicleType.SemiRemorque, currentSpeed = 40f },
+        new TrafficVehicle { vehicleName = "4x4 Fanjakana", vehicleType = TrafficVehicleType.SUV4x4, currentSpeed = 85f },
+        new TrafficVehicle { vehicleName = "Sarety Omby", vehicleType = TrafficVehicleType.ZebuCart, currentSpeed = 5f }
+    };
+
+    [Tooltip("Laisser vide pour utiliser le catalogue par defaut (DefaultCircuitCatalog). Assigner des .asset RouteCircuitDefinition ici pour les rendre editables dans l'Inspector.")]
+    public List<RouteCircuitDefinition> circuitDefinitions = new List<RouteCircuitDefinition>();
+
+    private TaxiBrousseSimulation simulation;
+
+    public RouteCircuit ActiveCircuit => simulation.ActiveCircuit;
+    public List<City> cityList => simulation.CityList;
+    public string routeName => simulation.ActiveCircuit.circuitName;
+    public string departureStation => simulation.ActiveCircuit.departureStationName;
+    public long currentAriary => simulation.CurrentAriary;
+    public float fuelLevel => simulation.FuelLevel;
+    public float vehicleHealth => simulation.VehicleHealth;
+    public float totalJourneyTimeHours => simulation.TotalJourneyTimeHours;
+    public bool isUnderRepair => simulation.IsUnderRepair;
+    public float repairTimeRemainingHours => simulation.RepairTimeRemainingHours;
+    public bool isGameOver => simulation.IsGameOver;
+    public List<ReservationInfo> passengerReservations => simulation.PassengerReservations;
+    public int passengerCount => simulation.PassengerCount;
+
+    void Awake()
+    {
+        List<RouteCircuitDefinition> definitions = circuitDefinitions != null && circuitDefinitions.Count > 0
+            ? circuitDefinitions
+            : DefaultCircuitCatalog.BuildAll();
+
+        List<RouteCircuit> runtimeCircuits = definitions.Select(d => d.ToRuntimeCircuit()).ToList();
+
+        simulation = new TaxiBrousseSimulation(runtimeCircuits, maxPassengerCapacity, new UnityEngineRandomProvider());
+        simulation.OnLog += HandleSimulationLog;
+    }
+
+    void OnDestroy()
+    {
+        if (simulation != null)
+        {
+            simulation.OnLog -= HandleSimulationLog;
+        }
+    }
+
+    private void HandleSimulationLog(LogLevel level, string message)
+    {
+        switch (level)
+        {
+            case LogLevel.Warning:
+                Debug.LogWarning(message);
+                break;
+            case LogLevel.Error:
+                Debug.LogError(message);
+                break;
+            default:
+                Debug.Log(message);
+                break;
+        }
+    }
+
+    public bool SelectCircuit(string circuitId) => simulation.SelectCircuit(circuitId);
+
+    public bool BookTicket(string passengerName, int daysBeforeDeparture, TicketPurchaseMethod method, int destinationCityIndex)
+        => simulation.BookTicket(passengerName, daysBeforeDeparture, method, destinationCityIndex);
+
+    public void Drive(float distanceDelta) => simulation.Drive(distanceDelta);
+
+    public void ArriveAtCity() => simulation.ArriveAtCity();
+
+    public void AdvanceRepairTime(float hoursElapsed) => simulation.AdvanceRepairTime(hoursElapsed);
+
+    public void DisplayStatus() => simulation.LogStatus();
 }
