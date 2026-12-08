@@ -1,0 +1,59 @@
+name: Unpack archive
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Carnag-corrige.zip
+      - .github/workflows/unpack.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unpack-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ARCHIVE: Carnag-corrige.zip
+      ROOT_DIR: Carnag-main-corrige
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract and commit
+        shell: bash
+        run: |
+          if [[ ! -f "$ARCHIVE" ]]; then
+            echo "::notice::$ARCHIVE absent, rien à faire"
+            exit 0
+          fi
+
+          python3 -I - "$ARCHIVE" "$ROOT_DIR" <<'PY'
+          import stat, sys, zipfile
+          from pathlib import PurePosixPath
+
+          archive, root = sys.argv[1:]
+          with zipfile.ZipFile(archive) as bundle:
+              for entry in bundle.infolist():
+                  path = PurePosixPath(entry.filename)
+                  if (path.is_absolute() or ".." in path.parts or ".git" in path.parts
+                          or path.parts[0] != root or stat.S_ISLNK(entry.external_attr >> 16)):
+                      sys.exit(f"Entrée refusée : {entry.filename}")
+          PY
+
+          staging="$(mktemp -d -p "$RUNNER_TEMP")"
+          unzip -q "$ARCHIVE" -d "$staging"
+          rm -rf "$staging/$ROOT_DIR/.github"
+          cp -a "$staging/$ROOT_DIR/." .
+          git rm -q "$ARCHIVE"
+          git add -A
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: unpack $ARCHIVE"
+          git push
