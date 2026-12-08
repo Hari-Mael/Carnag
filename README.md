@@ -23,10 +23,19 @@ Architecture du Projet et Technologies
 Structure des Fichiers
 
 * `MadagascarTaxiBrousseGame.cs` - Script C# principal Unity gérant la boucle de gameplay et les règles de simulation.
-* `app.py` - Service back-end Flask pour les requêtes API et la gestion de la base de données.
+* `back-end/app.py` - Service back-end Flask pour les requêtes API et la gestion de la base de données.
+* `back-end/tests/` - Tests pytest de l'API (base SQLite en mémoire).
 * `script.js` - Gestionnaires d'intégration JavaScript.
-* `.gitignore` - Configuration standard des fichiers à ignorer pour Unity.
+* `.github/workflows/ci.yml` - Intégration continue (tests back-end, vérification de `script.js`).
+* `.gitignore` - Configuration des fichiers à ignorer (Unity et Python).
 * `README.md` - Documentation du projet.
+
+Lancer le back-end
+
+* `CARNAG_DATABASE_URL` est obligatoire (ou `FLASK_DEBUG=1` pour utiliser la base PostgreSQL de développement).
+* `CARNAG_ALLOWED_ORIGINS` liste les origines CORS autorisées, séparées par des virgules.
+* `flask --app app init-db` crée les tables, puis `python app.py` démarre le serveur.
+* Tests : `pip install -r back-end/requirements-dev.txt` puis `python -m pytest back-end/tests`.
 
 Support Multiplateforme
 Conçu pour un déploiement multiplateforme ciblant :

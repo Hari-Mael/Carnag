@@ -16,7 +16,7 @@ public enum RegionMadagascar
 
 public enum TrafficVehicleType { Sprinter, SemiRemorque, SUV4x4, ZebuCart }
 
-public enum TicketPurchaseMethod { GuichetStation, EnLigneMobileMoney, AuupresDuCar }
+public enum TicketPurchaseMethod { GuichetStation, EnLigneMobileMoney, AupresDuCar }
 
 public enum LogLevel { Info, Warning, Error }
 
@@ -53,13 +53,6 @@ public struct ReservationInfo
     public int destinationCityIndex;
 }
 
-// =====================================================================================
-// COUCHE DONNEES (POCO) — consommee uniquement par TaxiBrousseSimulation.
-// Aucune dependance UnityEngine ici, en dehors de [System.Serializable] (namespace
-// System, pas UnityEngine) pour permettre l'edition en Inspector des champs qui en
-// heritent le cas echeant. Voir RouteCircuitDefinition plus bas pour la version
-// "authoring" (ScriptableObject, editable dans l'Inspector) qui se convertit en RouteCircuit.
-// =====================================================================================
 public class RouteCircuit
 {
     public string circuitId;
@@ -71,19 +64,12 @@ public class RouteCircuit
     public List<City> cities;
 }
 
-// =====================================================================================
-// COUCHE LOGIQUE (C# pur) — zero dependance UnityEngine. Testable dans un projet
-// NUnit/xUnit classique (hors Unity Test Runner) en injectant un IRandomProvider factice
-// pour un comportement deterministe. La communication vers l'exterieur (logs, UI) passe
-// par l'evenement OnLog plutot que par Debug.Log, pour rester agnostique du moteur.
-// =====================================================================================
 public interface IRandomProvider
 {
     float Range(float min, float max);
     float Value { get; }
 }
 
-// Implementation par defaut sans dependance UnityEngine (utilisable hors Unity, ex. tests).
 public class SystemRandomProvider : IRandomProvider
 {
     private readonly System.Random random;
@@ -102,12 +88,16 @@ public class TaxiBrousseSimulation
     private const long StartingAriary = 500000L;
     private const long ControlFeeAriary = 25000L;
     private const long CooperativeQueueFeeAriary = 15000L;
+    private const long FuelPricePerPercentAriary = 1500L;
+    private const long RepairPricePerPercentAriary = 2000L;
 
     private readonly IRandomProvider random;
     private readonly int maxPassengerCapacity;
     private int currentStep;
 
     public event Action<LogLevel, string> OnLog;
+
+    public List<TrafficVehicle> RoadTraffic { get; set; } = new List<TrafficVehicle>();
 
     public List<RouteCircuit> AvailableCircuits { get; }
     public RouteCircuit ActiveCircuit { get; private set; }
@@ -218,11 +208,11 @@ public class TaxiBrousseSimulation
             return;
         }
 
-        City targetCity = CityList[currentStep + 1];
+        City departureCity = CityList[currentStep];
         float damageMultiplier;
         float fuelConsumptionMultiplier;
 
-        switch (targetCity.conditionToNextCity)
+        switch (departureCity.conditionToNextCity)
         {
             case RoadCondition.Bumpy:
                 damageMultiplier = 1.4f;
@@ -247,11 +237,6 @@ public class TaxiBrousseSimulation
         VehicleHealth = Clamp(VehicleHealth - distanceDelta * 0.02f * damageMultiplier, 0f, 100f);
         TotalJourneyTimeHours += distanceDelta / 50f;
 
-        if (targetCity.hasPajakBarazy)
-        {
-            CurrentAriary -= ControlFeeAriary;
-        }
-
         SimulateRoadTrafficEncounters();
         CheckMechanicalBreakdown();
 
@@ -260,6 +245,51 @@ public class TaxiBrousseSimulation
             IsGameOver = true;
             Log(LogLevel.Error, "Game Over!");
         }
+    }
+
+    public bool Refuel(float percent)
+    {
+        if (IsGameOver || IsUnderRepair || percent <= 0f)
+        {
+            return false;
+        }
+
+        float amount = Math.Min(percent, 100f - FuelLevel);
+        long cost = (long)Math.Ceiling(amount * FuelPricePerPercentAriary);
+
+        if (amount <= 0f || cost > CurrentAriary)
+        {
+            Log(LogLevel.Warning, "Tsy azo atao ny fameno solika.");
+            return false;
+        }
+
+        FuelLevel = Clamp(FuelLevel + amount, 0f, 100f);
+        CurrentAriary -= cost;
+        Log(LogLevel.Info, $"Solika nampiana: {amount:F1}% ({cost} Ar).");
+        return true;
+    }
+
+    public bool RepairVehicle(float percent)
+    {
+        if (IsGameOver || IsUnderRepair || percent <= 0f)
+        {
+            return false;
+        }
+
+        float amount = Math.Min(percent, 100f - VehicleHealth);
+        long cost = (long)Math.Ceiling(amount * RepairPricePerPercentAriary);
+
+        if (amount <= 0f || cost > CurrentAriary)
+        {
+            Log(LogLevel.Warning, "Tsy azo atao ny fanamboarana.");
+            return false;
+        }
+
+        VehicleHealth = Clamp(VehicleHealth + amount, 0f, 100f);
+        CurrentAriary -= cost;
+        TotalJourneyTimeHours += amount / 25f;
+        Log(LogLevel.Info, $"Fanamboarana vita: {amount:F1}% ({cost} Ar).");
+        return true;
     }
 
     public void TakeMealBreak()
@@ -298,7 +328,6 @@ public class TaxiBrousseSimulation
             float repairDuration = random.Range(3.0f, 24.0f);
             IsUnderRepair = true;
             RepairTimeRemainingHours = repairDuration;
-            TotalJourneyTimeHours += repairDuration;
             Log(LogLevel.Error, $"Simba ny fiara! Fotoana ilaina amin'ny fanamboarana azy: {repairDuration:F1} ora.");
         }
     }
@@ -329,6 +358,8 @@ public class TaxiBrousseSimulation
 
     public void SimulateRoadTrafficEncounters(List<TrafficVehicle> activeRoadTraffic = null)
     {
+        activeRoadTraffic = activeRoadTraffic ?? RoadTraffic;
+
         if (activeRoadTraffic == null || activeRoadTraffic.Count == 0)
         {
             return;
@@ -351,6 +382,11 @@ public class TaxiBrousseSimulation
         City arrived = CityList[currentStep];
 
         PassengerReservations.RemoveAll(r => r.destinationCityIndex == currentStep);
+
+        if (arrived.hasPajakBarazy)
+        {
+            CurrentAriary -= ControlFeeAriary;
+        }
 
         if (arrived.hasTaxiBrousseCooperativeQueue)
         {
@@ -378,10 +414,6 @@ public class TaxiBrousseSimulation
 
     private static float Clamp(float value, float min, float max) => value < min ? min : (value > max ? max : value);
 }
-
-// =====================================================================================
-// COUCHE UNITY (authoring + presentation) — seule cette section reference UnityEngine.
-// =====================================================================================
 
 [CreateAssetMenu(fileName = "RouteCircuitDefinition", menuName = "Carnag/Route Circuit")]
 public class RouteCircuitDefinition : ScriptableObject
@@ -524,6 +556,7 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
         List<RouteCircuit> runtimeCircuits = definitions.Select(d => d.ToRuntimeCircuit()).ToList();
 
         simulation = new TaxiBrousseSimulation(runtimeCircuits, maxPassengerCapacity, new UnityEngineRandomProvider());
+        simulation.RoadTraffic = activeRoadTraffic;
         simulation.OnLog += HandleSimulationLog;
     }
 
@@ -559,6 +592,10 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
     public void Drive(float distanceDelta) => simulation.Drive(distanceDelta);
 
     public void ArriveAtCity() => simulation.ArriveAtCity();
+
+    public bool Refuel(float percent) => simulation.Refuel(percent);
+
+    public bool RepairVehicle(float percent) => simulation.RepairVehicle(percent);
 
     public void AdvanceRepairTime(float hoursElapsed) => simulation.AdvanceRepairTime(hoursElapsed);
 

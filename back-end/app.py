@@ -9,15 +9,15 @@ from sqlalchemy import CheckConstraint
 
 app = Flask(__name__)
 
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024  # 16 KB, largement suffisant pour ce payload
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 
-# Postgres est la source de verite pour les reservations (donnees utilisateur qui doivent
-# survivre a un redemarrage et etre partagees entre plusieurs workers). Les circuits/villes
-# restent des donnees de reference statiques en code: elles ne changent pas a l'usage et
-# n'ont pas besoin d'etre editables en base pour le perimetre actuel du jeu.
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
-    "CARNAG_DATABASE_URL", "postgresql+psycopg2://carnag:carnag@localhost:5432/carnag"
-)
+_DEV_DATABASE_URL = "postgresql+psycopg2://carnag:carnag@localhost:5432/carnag"
+_database_url = os.environ.get("CARNAG_DATABASE_URL")
+if not _database_url:
+    if os.environ.get("FLASK_DEBUG", "0") != "1":
+        raise RuntimeError("CARNAG_DATABASE_URL doit etre defini (ou FLASK_DEBUG=1 pour la base de developpement).")
+    _database_url = _DEV_DATABASE_URL
+app.config["SQLALCHEMY_DATABASE_URI"] = _database_url
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
@@ -27,13 +27,25 @@ ALLOWED_ORIGINS = os.environ.get("CARNAG_ALLOWED_ORIGINS", "http://localhost:800
 
 _RATE_LIMIT_MAX_REQUESTS = 5
 _RATE_LIMIT_WINDOW_SECONDS = 60
+_RATE_LIMIT_MAX_TRACKED_IPS = 1000
 _rate_limit_hits = {}
 _rate_limit_lock = threading.Lock()
+
+
+def _purge_rate_limit_hits(now):
+    for ip in list(_rate_limit_hits):
+        fresh = [t for t in _rate_limit_hits[ip] if now - t < _RATE_LIMIT_WINDOW_SECONDS]
+        if fresh:
+            _rate_limit_hits[ip] = fresh
+        else:
+            del _rate_limit_hits[ip]
 
 
 def _is_rate_limited(client_ip):
     now = time.monotonic()
     with _rate_limit_lock:
+        if len(_rate_limit_hits) > _RATE_LIMIT_MAX_TRACKED_IPS:
+            _purge_rate_limit_hits(now)
         hits = [t for t in _rate_limit_hits.get(client_ip, []) if now - t < _RATE_LIMIT_WINDOW_SECONDS]
         if len(hits) >= _RATE_LIMIT_MAX_REQUESTS:
             _rate_limit_hits[client_ip] = hits
@@ -50,11 +62,10 @@ def add_security_headers(response):
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Vary"] = "Origin"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
-
-# --- Modele de persistance (Postgres via SQLAlchemy) ---
 
 class Reservation(db.Model):
     __tablename__ = "reservations"
@@ -81,7 +92,6 @@ class Reservation(db.Model):
         }
 
 
-# --- Donnees de reference statiques (gares/circuits/villes reels a Madagascar) ---
 CIRCUITS = {
     "rn7-sud": {
         "circuitId": "rn7-sud",
@@ -222,7 +232,10 @@ def create_circuit_reservation(circuit_id):
         app.logger.exception("Echec de l'enregistrement de la reservation")
         return jsonify({"status": "Error", "message": "Erreur serveur, reessayez plus tard"}), 500
 
-    return jsonify({"status": "Success", "message": "Voasoratra ny famandrihana", "data": reservation.to_dict()}), 201
+    ticket_price = next(c["price"] for c in circuit["cities"] if c["cityName"] == destination_city) - circuit["cities"][0]["price"]
+    data = reservation.to_dict()
+    data["ticketPriceAriary"] = ticket_price
+    return jsonify({"status": "Success", "message": "Voasoratra ny famandrihana", "data": data}), 201
 
 
 @app.route("/api/health", methods=["GET"])
@@ -234,8 +247,6 @@ def health_check():
         app.logger.exception("Echec du healthcheck base de donnees")
         return jsonify({"status": "degraded", "database": "down"}), 503
 
-
-# --- Alias retro-compatibles (circuit RN7 par defaut) ---
 
 @app.route("/api/route", methods=["GET"])
 def get_default_route():
@@ -249,12 +260,6 @@ def create_default_reservation():
 
 @app.cli.command("init-db")
 def init_db_command():
-    """Cree les tables manquantes. A executer explicitement (flask --app app init-db)
-    une fois Postgres joignable, jamais automatiquement a l'import: create_all() au
-    chargement du module plante l'appli si la base n'est pas encore prete (course au
-    demarrage avec plusieurs workers, ordre de demarrage docker-compose, etc.) et,
-    contrairement a des migrations Alembic versionnees, ne sait pas faire evoluer un
-    schema existant (ajout de colonne/contrainte)."""
     db.create_all()
     print("Tables creees (ou deja existantes).")
 
