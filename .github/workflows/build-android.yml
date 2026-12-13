@@ -1,0 +1,84 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Assets/**
+      - Packages/**
+      - ProjectSettings/**
+      - MadagascarTaxiBrousseGame.cs
+      - .github/workflows/build-android.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BUILD_NAME: Carnag
+    steps:
+      - name: Vérifier les secrets Unity
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [[ -z "$UNITY_LICENSE" ]]; then
+            echo "::error::Secret UNITY_LICENSE absent (contenu complet du fichier .ulf)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la structure du projet Unity
+        run: |
+          for path in Assets Packages ProjectSettings ProjectSettings/ProjectVersion.txt; do
+            if [[ ! -e "$path" ]]; then
+              echo "::error::$path absent : le projet Unity doit être versionné à la racine du dépôt"
+              exit 1
+            fi
+          done
+          echo "Version Unity du projet : $(grep m_EditorVersion: ProjectSettings/ProjectVersion.txt)"
+
+      - name: Libérer de l'espace disque
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+
+      - name: Cache Library Unity
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: .
+          targetPlatform: Android
+          androidExportType: apk
+          buildName: ${{ env.BUILD_NAME }}
+
+      - name: Publier l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BUILD_NAME }}-apk
+          path: build/Android/*.apk
+          if-no-files-found: error
+          retention-days: 14
