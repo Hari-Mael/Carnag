@@ -68,3 +68,13 @@ def test_rate_limit_purge_removes_stale_entries():
     app_module._rate_limit_hits["1.1.1.1"] = [0.0]
     app_module._purge_rate_limit_hits(1000.0)
     assert "1.1.1.1" not in app_module._rate_limit_hits
+
+
+def test_reservation_capacity_per_departure(client):
+    for index in range(18):
+        app_module._rate_limit_hits.clear()
+        assert reserve(client, passengerName=f"Passager{index}").status_code == 201
+    app_module._rate_limit_hits.clear()
+    assert reserve(client).status_code == 409
+    app_module._rate_limit_hits.clear()
+    assert reserve(client, daysInAdvance=4).status_code == 201

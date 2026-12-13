@@ -90,10 +90,13 @@ public class TaxiBrousseSimulation
     private const long CooperativeQueueFeeAriary = 15000L;
     private const long FuelPricePerPercentAriary = 1500L;
     private const long RepairPricePerPercentAriary = 2000L;
+    private const float ArrivalToleranceKm = 0.01f;
+    private const float DefaultAverageSpeedKmh = 50f;
 
     private readonly IRandomProvider random;
     private readonly int maxPassengerCapacity;
     private int currentStep;
+    private float segmentProgressKm;
 
     public event Action<LogLevel, string> OnLog;
 
@@ -112,6 +115,20 @@ public class TaxiBrousseSimulation
     public bool IsGameOver { get; private set; } = false;
     public List<ReservationInfo> PassengerReservations { get; } = new List<ReservationInfo>();
     public int PassengerCount => PassengerReservations.Count;
+    public bool IsJourneyCompleted => currentStep >= CityList.Count - 1;
+    public float SegmentLengthKm => IsJourneyCompleted ? 0f : CityList[currentStep + 1].distanceFromStart - CityList[currentStep].distanceFromStart;
+    public float RemainingKmToNextCity => IsJourneyCompleted ? 0f : Math.Max(0f, SegmentLengthKm - segmentProgressKm);
+    public float SegmentProgressKm => segmentProgressKm;
+
+    private float SegmentAverageSpeedKmh
+    {
+        get
+        {
+            float segmentDurationHours = CityList[currentStep + 1].estimatedTravelDurationHours - CityList[currentStep].estimatedTravelDurationHours;
+            float segmentLengthKm = SegmentLengthKm;
+            return segmentDurationHours > 0f && segmentLengthKm > 0f ? segmentLengthKm / segmentDurationHours : DefaultAverageSpeedKmh;
+        }
+    }
 
     public TaxiBrousseSimulation(List<RouteCircuit> availableCircuits, int maxPassengerCapacity, IRandomProvider randomProvider = null)
     {
@@ -139,6 +156,7 @@ public class TaxiBrousseSimulation
 
         ActiveCircuit = circuit;
         currentStep = 0;
+        segmentProgressKm = 0f;
         CurrentAriary = StartingAriary;
         FuelLevel = 100f;
         VehicleHealth = 100f;
@@ -201,18 +219,24 @@ public class TaxiBrousseSimulation
         return true;
     }
 
-    public void Drive(float distanceDelta)
+    public void Drive(float distanceKm)
     {
-        if (IsGameOver || IsUnderRepair || distanceDelta <= 0f || currentStep >= CityList.Count - 1)
+        if (IsGameOver || IsUnderRepair || distanceKm <= 0f || IsJourneyCompleted)
         {
             return;
         }
 
-        City departureCity = CityList[currentStep];
+        float kmDriven = Math.Min(distanceKm, RemainingKmToNextCity);
+        if (kmDriven <= 0f)
+        {
+            return;
+        }
+
+        RoadCondition condition = CityList[currentStep].conditionToNextCity;
         float damageMultiplier;
         float fuelConsumptionMultiplier;
 
-        switch (departureCity.conditionToNextCity)
+        switch (condition)
         {
             case RoadCondition.Bumpy:
                 damageMultiplier = 1.4f;
@@ -233,9 +257,10 @@ public class TaxiBrousseSimulation
                 break;
         }
 
-        FuelLevel = Clamp(FuelLevel - distanceDelta * 0.05f * fuelConsumptionMultiplier, 0f, 100f);
-        VehicleHealth = Clamp(VehicleHealth - distanceDelta * 0.02f * damageMultiplier, 0f, 100f);
-        TotalJourneyTimeHours += distanceDelta / 50f;
+        FuelLevel = Clamp(FuelLevel - kmDriven * 0.05f * fuelConsumptionMultiplier, 0f, 100f);
+        VehicleHealth = Clamp(VehicleHealth - kmDriven * 0.02f * damageMultiplier, 0f, 100f);
+        TotalJourneyTimeHours += kmDriven / SegmentAverageSpeedKmh;
+        segmentProgressKm += kmDriven;
 
         SimulateRoadTrafficEncounters();
         CheckMechanicalBreakdown();
@@ -371,14 +396,21 @@ public class TaxiBrousseSimulation
         Log(LogLevel.Info, $"Fifamoivoizana eny an-dalana: Nandalo ny {encountered.vehicleName} mandeha amin'ny hafainganam-pandeha {encountered.currentSpeed} km/h.");
     }
 
-    public void ArriveAtCity()
+    public bool ArriveAtCity()
     {
-        if (IsGameOver || IsUnderRepair || currentStep >= CityList.Count - 1)
+        if (IsGameOver || IsUnderRepair || IsJourneyCompleted)
         {
-            return;
+            return false;
+        }
+
+        if (RemainingKmToNextCity > ArrivalToleranceKm)
+        {
+            Log(LogLevel.Warning, $"Tsy mbola tonga: {RemainingKmToNextCity:F1} km no tsy mbola lany.");
+            return false;
         }
 
         currentStep++;
+        segmentProgressKm = 0f;
         City arrived = CityList[currentStep];
 
         PassengerReservations.RemoveAll(r => r.destinationCityIndex == currentStep);
@@ -393,7 +425,7 @@ public class TaxiBrousseSimulation
             CurrentAriary -= CooperativeQueueFeeAriary;
         }
 
-        if (currentStep < CityList.Count - 1)
+        if (!IsJourneyCompleted)
         {
             TakeMealBreak();
         }
@@ -405,6 +437,7 @@ public class TaxiBrousseSimulation
 
         Log(LogLevel.Info, $"Arrived at {arrived.cityName}. Total journey time: {TotalJourneyTimeHours:F1} hours.");
         LogStatus();
+        return true;
     }
 
     public void LogStatus()
@@ -546,6 +579,8 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
     public bool isGameOver => simulation.IsGameOver;
     public List<ReservationInfo> passengerReservations => simulation.PassengerReservations;
     public int passengerCount => simulation.PassengerCount;
+    public float remainingKmToNextCity => simulation.RemainingKmToNextCity;
+    public bool isJourneyCompleted => simulation.IsJourneyCompleted;
 
     void Awake()
     {
@@ -591,7 +626,7 @@ public class MadagascarTaxiBrousseGame : MonoBehaviour
 
     public void Drive(float distanceDelta) => simulation.Drive(distanceDelta);
 
-    public void ArriveAtCity() => simulation.ArriveAtCity();
+    public bool ArriveAtCity() => simulation.ArriveAtCity();
 
     public bool Refuel(float percent) => simulation.Refuel(percent);
 

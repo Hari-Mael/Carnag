@@ -13,7 +13,7 @@ async function fetchCircuits() {
 }
 
 async function fetchCircuitRoute(circuitId) {
-    const response = await fetch(`${API_BASE_URL}/api/circuits/${circuitId}/route`);
+    const response = await fetch(`${API_BASE_URL}/api/circuits/${encodeURIComponent(circuitId)}/route`);
     if (!response.ok) {
         throw new Error(`Route fetch failed for ${circuitId}: HTTP ${response.status}`);
     }
@@ -24,14 +24,14 @@ async function fetchCircuitRoute(circuitId) {
 }
 
 async function sendReservation(circuitId, passengerName, daysInAdvance, destinationCity) {
-    const response = await fetch(`${API_BASE_URL}/api/circuits/${circuitId}/reserve`, {
+    const response = await fetch(`${API_BASE_URL}/api/circuits/${encodeURIComponent(circuitId)}/reserve`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({ passengerName, daysInAdvance, destinationCity })
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
         throw new Error(result.message || `Reservation failed: HTTP ${response.status}`);
     }

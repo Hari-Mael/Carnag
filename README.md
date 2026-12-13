@@ -32,10 +32,13 @@ Structure des Fichiers
 
 Lancer le back-end
 
-* `CARNAG_DATABASE_URL` est obligatoire (ou `FLASK_DEBUG=1` pour utiliser la base PostgreSQL de développement).
+* `CARNAG_DATABASE_URL` est obligatoire. En développement, `FLASK_DEBUG=1` utilise `CARNAG_DEV_DATABASE_URL` à la place (aucun identifiant par défaut n'est embarqué).
+* `FLASK_DEBUG=1` est refusé si `FLASK_HOST` n'est pas une adresse locale.
+* `CARNAG_TRUST_PROXY=1` active la prise en compte de `X-Forwarded-For` (à activer uniquement derrière un reverse proxy de confiance, sinon le rate limit peut être contourné).
 * `CARNAG_ALLOWED_ORIGINS` liste les origines CORS autorisées, séparées par des virgules.
 * `flask --app app init-db` crée les tables, puis `python app.py` démarre le serveur.
 * Tests : `pip install -r back-end/requirements-dev.txt` puis `python -m pytest back-end/tests`.
+* Capacité : 18 places par départ, où un départ est identifié par le circuit et le nombre de jours d'avance (`daysInAdvance`). Au-delà, l'API répond 409.
 
 Support Multiplateforme
 Conçu pour un déploiement multiplateforme ciblant :

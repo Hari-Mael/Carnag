@@ -6,17 +6,23 @@ import uuid
 from flask import Flask, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__)
 
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 
-_DEV_DATABASE_URL = "postgresql+psycopg2://carnag:carnag@localhost:5432/carnag"
+if os.environ.get("CARNAG_TRUST_PROXY", "0") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
+
+_DEBUG_MODE = os.environ.get("FLASK_DEBUG", "0") == "1"
 _database_url = os.environ.get("CARNAG_DATABASE_URL")
 if not _database_url:
-    if os.environ.get("FLASK_DEBUG", "0") != "1":
-        raise RuntimeError("CARNAG_DATABASE_URL doit etre defini (ou FLASK_DEBUG=1 pour la base de developpement).")
-    _database_url = _DEV_DATABASE_URL
+    if not _DEBUG_MODE:
+        raise RuntimeError("CARNAG_DATABASE_URL doit etre defini.")
+    _database_url = os.environ.get("CARNAG_DEV_DATABASE_URL")
+    if not _database_url:
+        raise RuntimeError("CARNAG_DEV_DATABASE_URL doit etre defini en mode FLASK_DEBUG=1.")
 app.config["SQLALCHEMY_DATABASE_URI"] = _database_url
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
@@ -157,6 +163,8 @@ CIRCUITS = {
 DEFAULT_CIRCUIT_ID = "rn7-sud"
 
 MAX_PASSENGER_NAME_LEN = 100
+MAX_PASSENGERS_PER_DEPARTURE = 18
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
 def _circuit_summary(circuit):
@@ -216,6 +224,14 @@ def create_circuit_reservation(circuit_id):
     if destination_city == circuit["cities"][0]["cityName"]:
         return jsonify({"status": "Error", "message": "La destination ne peut pas etre la ville de depart"}), 400
 
+    departure_passenger_count = Reservation.query.filter_by(
+        circuit_id=circuit_id,
+        days_in_advance=days_in_advance,
+        status="Confirmed",
+    ).count()
+    if departure_passenger_count >= MAX_PASSENGERS_PER_DEPARTURE:
+        return jsonify({"status": "Error", "message": "Feno ny fiara ho an'io fandehan-dalana io"}), 409
+
     reservation = Reservation(
         circuit_id=circuit_id,
         passenger_name=passenger_name.strip(),
@@ -265,5 +281,7 @@ def init_db_command():
 
 
 if __name__ == "__main__":
-    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
-    app.run(debug=debug_mode, host=os.environ.get("FLASK_HOST", "127.0.0.1"), port=int(os.environ.get("FLASK_PORT", 5000)))
+    host = os.environ.get("FLASK_HOST", "127.0.0.1")
+    if _DEBUG_MODE and host not in LOOPBACK_HOSTS:
+        raise SystemExit("FLASK_DEBUG=1 interdit avec un FLASK_HOST non local (debugger Werkzeug exposé).")
+    app.run(debug=_DEBUG_MODE, host=host, port=int(os.environ.get("FLASK_PORT", 5000)))
