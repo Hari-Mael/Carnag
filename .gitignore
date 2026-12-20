@@ -20,3 +20,12 @@ venv/
 
 # Sauvegardes créées par deploy_archives.py
 .carnag-backups/
+
+# Flutter (généré en CI)
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/android/
+app/ios/
+app/.metadata
