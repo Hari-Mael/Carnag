@@ -1,18 +1,21 @@
 import 'dart:math';
 
+import 'circuit_catalog.dart';
 import 'models.dart';
 import 'random_source.dart';
 
 class TaxiBrousseSimulation {
   TaxiBrousseSimulation({
     required List<RouteCircuit> circuits,
-    required this.maxPassengerCapacity,
+    this.maxPassengerCapacity = defaultPassengerCapacity,
     required RandomSource random,
+    List<TrafficVehicle> roadTraffic = const <TrafficVehicle>[],
     double initialFuelLevel = gaugeMax,
     this.onLog,
     this.onGameOver,
     this.onJourneyCompleted,
   })  : _circuits = List.unmodifiable(circuits),
+        _roadTraffic = List.unmodifiable(roadTraffic),
         _random = random {
     if (circuits.isEmpty) {
       throw ArgumentError.value(circuits, 'circuits', 'Il faut au moins un circuit.');
@@ -40,6 +43,7 @@ class TaxiBrousseSimulation {
   final void Function()? onGameOver;
   final void Function()? onJourneyCompleted;
   final List<RouteCircuit> _circuits;
+  final List<TrafficVehicle> _roadTraffic;
   final RandomSource _random;
   final List<Reservation> _reservations = [];
 
@@ -55,6 +59,7 @@ class TaxiBrousseSimulation {
   bool _isGameOver = false;
 
   List<RouteCircuit> get circuits => _circuits;
+  List<TrafficVehicle> get roadTraffic => _roadTraffic;
   RouteCircuit get activeCircuit => _activeCircuit;
   List<City> get cities => _activeCircuit.cities;
   List<Reservation> get reservations => List.unmodifiable(_reservations);
@@ -104,6 +109,7 @@ class TaxiBrousseSimulation {
     required String passengerName,
     required int daysBeforeDeparture,
     required int destinationIndex,
+    required TicketPurchaseMethod purchaseMethod,
   }) {
     if (_isGameOver) {
       _log('Famandrihana tsy azo atao rehefa vita ny lalao.');
@@ -129,14 +135,17 @@ class TaxiBrousseSimulation {
     final price = cities[destinationIndex].ticketPriceAriary - cities[_currentStep].ticketPriceAriary;
     _reservations.add(
       Reservation(
-        passengerName: passengerName,
+        passengerName: passengerName.trim(),
         daysInAdvance: daysBeforeDeparture,
         pricePaidAriary: price,
         destinationIndex: destinationIndex,
+        purchaseMethod: purchaseMethod,
       ),
     );
     _currentAriary += price;
-    _log('Voasoratra : $passengerName, $price Ar, arrivée à ${cities[destinationIndex].name}.');
+    _log(
+      'Voasoratra : ${passengerName.trim()}, $price Ar, ${purchaseMethod.label}, arrivée à ${cities[destinationIndex].name}.',
+    );
     return true;
   }
 
@@ -164,6 +173,7 @@ class TaxiBrousseSimulation {
     _totalJourneyTimeHours += kmDriven / _segmentAverageSpeedKmh;
     _segmentProgressKm += kmDriven;
 
+    _simulateRoadTrafficEncounter();
     _checkMechanicalBreakdown();
 
     if (_fuelLevel <= 0 || _vehicleHealth <= 0) {
@@ -248,7 +258,11 @@ class TaxiBrousseSimulation {
     _segmentProgressKm = 0;
     final arrived = cities[_currentStep];
 
+    final alightingCount = _reservations.where((reservation) => reservation.destinationIndex == _currentStep).length;
     _reservations.removeWhere((reservation) => reservation.destinationIndex == _currentStep);
+    if (alightingCount > 0) {
+      _log('$alightingCount passager(s) nidina any ${arrived.name}.');
+    }
 
     if (arrived.hasControlFee) {
       _currentAriary -= controlFeeAriary;
@@ -263,7 +277,7 @@ class TaxiBrousseSimulation {
       takeOvernightStop();
     }
 
-    _log('Tonga tao amin\'ny ${arrived.name}. Fotoana rehetra : ${_totalJourneyTimeHours.toStringAsFixed(1)} h.');
+    _log('Tonga tao amin\'ny ${arrived.name} (${arrived.region.label}). Fotoana rehetra : ${_totalJourneyTimeHours.toStringAsFixed(1)} h.');
     logStatus();
     if (isJourneyCompleted) {
       onJourneyCompleted?.call();
@@ -274,6 +288,17 @@ class TaxiBrousseSimulation {
   void logStatus() {
     _log(
       'Circuit : ${_activeCircuit.name} | Ariary : $_currentAriary | Solika : ${_fuelLevel.toStringAsFixed(1)} % | Fiara : ${_vehicleHealth.toStringAsFixed(1)} % | Mpandeha : ${_reservations.length}',
+    );
+  }
+
+  void _simulateRoadTrafficEncounter() {
+    if (_roadTraffic.isEmpty) {
+      return;
+    }
+    final index = min(_roadTraffic.length - 1, _random.range(0, _roadTraffic.length.toDouble()).floor());
+    final encountered = _roadTraffic[index];
+    _log(
+      'Croisement : ${encountered.name} (${encountered.type.label}) roule à ${encountered.speedKmh.toStringAsFixed(0)} km/h.',
     );
   }
 
