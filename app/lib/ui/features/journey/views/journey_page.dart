@@ -42,14 +42,38 @@ class _JourneyContent extends StatelessWidget {
             }
           },
         ),
+        const SizedBox(height: 8),
+        DropdownButton<String>(
+          isExpanded: true,
+          value: viewModel.activeVehicleId,
+          items: [
+            for (final vehicle in viewModel.vehicles)
+              DropdownMenuItem<String>(
+                value: vehicle.id,
+                child: Text('${vehicle.name} (${vehicle.capacity} places)'),
+              ),
+          ],
+          onChanged: viewModel.canChangeVehicle
+              ? (vehicleId) {
+                  if (vehicleId != null) {
+                    viewModel.selectVehicle(vehicleId);
+                  }
+                }
+              : null,
+        ),
+        const SizedBox(height: 12),
+        LinearProgressIndicator(value: viewModel.progressFraction),
+        const SizedBox(height: 12),
+        _RouteTimeline(stops: viewModel.routeStops),
         const SizedBox(height: 12),
         Text('Ville actuelle : ${viewModel.currentCityName} (${viewModel.currentRegionLabel})'),
         Text('Arrêt suivant : ${viewModel.nextCityName}'),
         Text('État de la route : ${viewModel.nextRoadConditionLabel}'),
+        Text('Météo du tronçon : ${viewModel.currentWeatherLabel}'),
         Text('Distance restante : ${viewModel.remainingKmToNextCity.toStringAsFixed(1)} km'),
         Text('Argent : ${viewModel.currentAriary} Ar'),
         Text('Temps écoulé : ${viewModel.totalJourneyTimeHours.toStringAsFixed(1)} h'),
-        Text('Véhicule : ${viewModel.vehicleModel}'),
+        Text('Véhicule : ${viewModel.vehicleName}'),
         Text('Places réservées : ${viewModel.reservations.length} / ${viewModel.maxPassengerCapacity}'),
         const SizedBox(height: 12),
         _Gauge(label: 'Carburant', value: viewModel.fuelLevel),
@@ -110,6 +134,50 @@ class _JourneyContent extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => _BookingSheet(viewModel: viewModel),
+    );
+  }
+}
+
+class _RouteTimeline extends StatelessWidget {
+  const _RouteTimeline({required this.stops});
+
+  final List<RouteStop> stops;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final stop in stops)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Icon(
+                  stop.current
+                      ? Icons.directions_bus
+                      : stop.reached
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                  color: stop.current
+                      ? colors.primary
+                      : stop.reached
+                          ? colors.tertiary
+                          : colors.outline,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${stop.name} · ${stop.region}',
+                    style: TextStyle(fontWeight: stop.current ? FontWeight.bold : FontWeight.normal),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
