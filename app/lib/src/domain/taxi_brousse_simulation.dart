@@ -7,7 +7,7 @@ import 'random_source.dart';
 class TaxiBrousseSimulation {
   TaxiBrousseSimulation({
     required List<RouteCircuit> circuits,
-    this.maxPassengerCapacity = defaultPassengerCapacity,
+    required VehicleModel vehicle,
     required RandomSource random,
     List<TrafficVehicle> roadTraffic = const <TrafficVehicle>[],
     double initialFuelLevel = gaugeMax,
@@ -16,7 +16,8 @@ class TaxiBrousseSimulation {
     this.onJourneyCompleted,
   })  : _circuits = List.unmodifiable(circuits),
         _roadTraffic = List.unmodifiable(roadTraffic),
-        _random = random {
+        _random = random,
+        _vehicle = vehicle {
     if (circuits.isEmpty) {
       throw ArgumentError.value(circuits, 'circuits', 'Il faut au moins un circuit.');
     }
@@ -37,8 +38,9 @@ class TaxiBrousseSimulation {
   static const double breakdownHealthThreshold = 60;
   static const double breakdownChance = 0.25;
   static const int maxBookingDaysAhead = 30;
+  static const double rainProbability = 0.2;
+  static const double fogProbability = 0.3;
 
-  final int maxPassengerCapacity;
   final void Function(String message)? onLog;
   final void Function()? onGameOver;
   final void Function()? onJourneyCompleted;
@@ -47,7 +49,9 @@ class TaxiBrousseSimulation {
   final RandomSource _random;
   final List<Reservation> _reservations = [];
 
+  VehicleModel _vehicle;
   late RouteCircuit _activeCircuit;
+  late List<Weather> _segmentWeather;
   int _currentStep = 0;
   double _segmentProgressKm = 0;
   int _currentAriary = startingAriary;
@@ -60,6 +64,8 @@ class TaxiBrousseSimulation {
 
   List<RouteCircuit> get circuits => _circuits;
   List<TrafficVehicle> get roadTraffic => _roadTraffic;
+  VehicleModel get vehicle => _vehicle;
+  int get maxPassengerCapacity => _vehicle.capacity;
   RouteCircuit get activeCircuit => _activeCircuit;
   List<City> get cities => _activeCircuit.cities;
   List<Reservation> get reservations => List.unmodifiable(_reservations);
@@ -74,12 +80,22 @@ class TaxiBrousseSimulation {
   bool get isJourneyCompleted => _currentStep >= cities.length - 1;
   double get segmentProgressKm => _segmentProgressKm;
 
+  Weather get currentWeather => isJourneyCompleted ? Weather.clear : _segmentWeather[_currentStep];
+
   double get segmentLengthKm => isJourneyCompleted
       ? 0.0
       : cities[_currentStep + 1].distanceFromStartKm - cities[_currentStep].distanceFromStartKm;
 
   double get remainingKmToNextCity =>
       isJourneyCompleted ? 0.0 : max(0.0, segmentLengthKm - _segmentProgressKm);
+
+  double get progressFraction {
+    final totalKm = cities.last.distanceFromStartKm;
+    if (totalKm <= 0) {
+      return 0;
+    }
+    return _clamp((cities[_currentStep].distanceFromStartKm + _segmentProgressKm) / totalKm, 0, 1);
+  }
 
   bool selectCircuit(String circuitId) {
     final matches = _circuits.where((circuit) => circuit.id == circuitId).toList();
@@ -88,6 +104,9 @@ class TaxiBrousseSimulation {
       return false;
     }
     _activeCircuit = matches.first;
+    _segmentWeather = [
+      for (var segment = 0; segment < _activeCircuit.cities.length - 1; segment++) _drawWeather(),
+    ];
     _currentStep = 0;
     _segmentProgressKm = 0;
     _currentAriary = startingAriary;
@@ -101,7 +120,18 @@ class TaxiBrousseSimulation {
     _log(
       'Circuit : ${_activeCircuit.name} | Départ : ${_activeCircuit.departureStation} | Arrivée : ${_activeCircuit.arrivalStation}',
     );
+    _log('Météo du tronçon 1 : ${_segmentWeather.first.label}.');
     logStatus();
+    return true;
+  }
+
+  bool selectVehicle(VehicleModel vehicle) {
+    if (_isGameOver || _currentStep != 0 || _reservations.isNotEmpty) {
+      _log('Tsy azo ovaina ny fiara rehefa nanomboka ny dia.');
+      return false;
+    }
+    _vehicle = vehicle;
+    _log('Fiara voafidy : ${vehicle.name} (${vehicle.capacity} toerana).');
     return true;
   }
 
@@ -127,7 +157,7 @@ class TaxiBrousseSimulation {
       _log('Toerana fidirana tsy mety.');
       return false;
     }
-    if (_reservations.length >= maxPassengerCapacity) {
+    if (_reservations.length >= _vehicle.capacity) {
       _log('Feno ny fiara.');
       return false;
     }
@@ -160,8 +190,9 @@ class TaxiBrousseSimulation {
     }
 
     final condition = cities[_currentStep].conditionToNext;
+    final weather = currentWeather;
     _fuelLevel = _clamp(
-      _fuelLevel - kmDriven * 0.05 * _fuelMultiplier(condition),
+      _fuelLevel - kmDriven * 0.05 * _fuelMultiplier(condition) * _vehicle.fuelFactor * weather.fuelFactor,
       0,
       gaugeMax,
     );
@@ -170,7 +201,7 @@ class TaxiBrousseSimulation {
       0,
       gaugeMax,
     );
-    _totalJourneyTimeHours += kmDriven / _segmentAverageSpeedKmh;
+    _totalJourneyTimeHours += kmDriven / _effectiveSpeedKmh;
     _segmentProgressKm += kmDriven;
 
     _simulateRoadTrafficEncounter();
@@ -278,6 +309,9 @@ class TaxiBrousseSimulation {
     }
 
     _log('Tonga tao amin\'ny ${arrived.name} (${arrived.region.label}). Fotoana rehetra : ${_totalJourneyTimeHours.toStringAsFixed(1)} h.');
+    if (!isJourneyCompleted) {
+      _log('Météo du tronçon ${_currentStep + 1} : ${currentWeather.label}.');
+    }
     logStatus();
     if (isJourneyCompleted) {
       onJourneyCompleted?.call();
@@ -287,8 +321,19 @@ class TaxiBrousseSimulation {
 
   void logStatus() {
     _log(
-      'Circuit : ${_activeCircuit.name} | Ariary : $_currentAriary | Solika : ${_fuelLevel.toStringAsFixed(1)} % | Fiara : ${_vehicleHealth.toStringAsFixed(1)} % | Mpandeha : ${_reservations.length}',
+      'Circuit : ${_activeCircuit.name} | Ariary : $_currentAriary | Solika : ${_fuelLevel.toStringAsFixed(1)} % | Fiara : ${_vehicleHealth.toStringAsFixed(1)} % | Mpandeha : ${_reservations.length}/${_vehicle.capacity}',
     );
+  }
+
+  Weather _drawWeather() {
+    final roll = _random.next();
+    if (roll < rainProbability) {
+      return Weather.rain;
+    }
+    if (roll < rainProbability + fogProbability) {
+      return Weather.fog;
+    }
+    return Weather.clear;
   }
 
   void _simulateRoadTrafficEncounter() {
@@ -297,8 +342,9 @@ class TaxiBrousseSimulation {
     }
     final index = min(_roadTraffic.length - 1, _random.range(0, _roadTraffic.length.toDouble()).floor());
     final encountered = _roadTraffic[index];
+    _totalJourneyTimeHours += encountered.type.delayHours;
     _log(
-      'Croisement : ${encountered.name} (${encountered.type.label}) roule à ${encountered.speedKmh.toStringAsFixed(0)} km/h.',
+      'Croisement : ${encountered.name} (${encountered.type.label}) roule à ${encountered.speedKmh.toStringAsFixed(0)} km/h ; retard ${encountered.type.delayHours.toStringAsFixed(2)} h.',
     );
   }
 
@@ -306,7 +352,8 @@ class TaxiBrousseSimulation {
     if (_isGameOver) {
       return;
     }
-    if (_vehicleHealth < breakdownHealthThreshold && _random.next() < breakdownChance) {
+    final chance = min(1.0, breakdownChance * currentWeather.breakdownFactor);
+    if (_vehicleHealth < breakdownHealthThreshold && _random.next() < chance) {
       _repairTimeRemainingHours = _random.range(3.0, 24.0);
       _isUnderRepair = true;
       _log('Simba ny fiara ! Fotoana fanamboarana : ${_repairTimeRemainingHours.toStringAsFixed(1)} h.');
@@ -326,6 +373,9 @@ class TaxiBrousseSimulation {
     final lengthKm = segmentLengthKm;
     return durationHours > 0 && lengthKm > 0 ? lengthKm / durationHours : defaultAverageSpeedKmh;
   }
+
+  double get _effectiveSpeedKmh =>
+      _segmentAverageSpeedKmh * _vehicle.speedFactor * currentWeather.speedFactor;
 
   static double _damageMultiplier(RoadCondition condition) => switch (condition) {
         RoadCondition.bumpy => 1.4,
