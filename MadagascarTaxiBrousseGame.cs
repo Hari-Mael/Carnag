@@ -113,6 +113,8 @@ public class TaxiBrousseSimulation
     public bool IsUnderRepair { get; private set; } = false;
     public float RepairTimeRemainingHours { get; private set; } = 0f;
     public bool IsGameOver { get; private set; } = false;
+    public event Action GameOver;
+    public event Action JourneyCompleted;
     public List<ReservationInfo> PassengerReservations { get; } = new List<ReservationInfo>();
     public int PassengerCount => PassengerReservations.Count;
     public bool IsJourneyCompleted => currentStep >= CityList.Count - 1;
@@ -269,6 +271,7 @@ public class TaxiBrousseSimulation
         {
             IsGameOver = true;
             Log(LogLevel.Error, "Game Over!");
+            GameOver?.Invoke();
         }
     }
 
@@ -437,6 +440,10 @@ public class TaxiBrousseSimulation
 
         Log(LogLevel.Info, $"Arrived at {arrived.cityName}. Total journey time: {TotalJourneyTimeHours:F1} hours.");
         LogStatus();
+        if (IsJourneyCompleted)
+        {
+            JourneyCompleted?.Invoke();
+        }
         return true;
     }
 
