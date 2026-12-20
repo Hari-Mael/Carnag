@@ -32,7 +32,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: "3.32.0"
           cache: true
 
       - name: Générer le squelette Android
@@ -45,6 +45,10 @@ jobs:
         run: |
           sed -i 's/flutter\.minSdkVersion/21/' android/app/build.gradle*
           grep -n "minSdk" android/app/build.gradle*
+          if ! grep -Eq "minSdk(Version)?( =| )? ?21" android/app/build.gradle*; then
+            echo "::error::minSdk n'est pas à 21 dans android/app/build.gradle*"
+            exit 1
+          fi
 
       - run: flutter pub get
 
@@ -52,7 +56,7 @@ jobs:
 
       - run: flutter test
 
-      - name: Build APK (ARMv7, ARM64, x86_64)
+      - name: Build APK (ARMv7 32 bits, ARM64 64 bits, x86_64)
         run: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
 
       - uses: actions/upload-artifact@v4
