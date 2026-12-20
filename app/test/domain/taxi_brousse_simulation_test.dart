@@ -5,15 +5,29 @@ import 'package:carnag/src/domain/taxi_brousse_simulation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FixedRandomSource implements RandomSource {
+  FixedRandomSource({this.nextValue = 0.99});
+
+  final double nextValue;
+
   @override
   double range(double min, double max) => min;
 
   @override
-  double next() => 0.99;
+  double next() => nextValue;
 }
 
+const VehicleModel testVehicle = VehicleModel(
+  id: 'test',
+  name: 'Véhicule test',
+  capacity: 18,
+  speedFactor: 1.0,
+  fuelFactor: 1.0,
+);
+
 TaxiBrousseSimulation createSimulation({
-  int capacity = defaultPassengerCapacity,
+  VehicleModel vehicle = testVehicle,
+  RandomSource? random,
+  List<TrafficVehicle> roadTraffic = const <TrafficVehicle>[],
   double initialFuelLevel = 100,
   void Function()? onGameOver,
   void Function()? onJourneyCompleted,
@@ -21,9 +35,9 @@ TaxiBrousseSimulation createSimulation({
 }) {
   return TaxiBrousseSimulation(
     circuits: buildCircuitCatalog(),
-    maxPassengerCapacity: capacity,
-    roadTraffic: buildRoadTraffic(),
-    random: FixedRandomSource(),
+    vehicle: vehicle,
+    roadTraffic: roadTraffic,
+    random: random ?? FixedRandomSource(),
     initialFuelLevel: initialFuelLevel,
     onGameOver: onGameOver,
     onJourneyCompleted: onJourneyCompleted,
@@ -64,6 +78,12 @@ void main() {
 
     test('le trafic routier contient quatre véhicules', () {
       expect(buildRoadTraffic(), hasLength(4));
+    });
+
+    test('quatre véhicules coopératifs avec capacité et paramètres', () {
+      final vehicles = buildVehicleCatalog();
+      expect(vehicles, hasLength(4));
+      expect(vehicles.map((vehicle) => vehicle.capacity), containsAll([9, 15, 18]));
     });
   });
 
@@ -106,6 +126,59 @@ void main() {
       expect(simulation.fuelLevel, lessThan(100));
       expect(simulation.totalJourneyTimeHours, greaterThan(0));
     });
+
+    test('la progression globale augmente avec la distance', () {
+      final simulation = createSimulation();
+      expect(simulation.progressFraction, 0);
+      simulation.drive(1000);
+      simulation.arriveAtCity();
+      expect(simulation.progressFraction, closeTo(170 / 900, 0.001));
+    });
+  });
+
+  group('Météo par tronçon', () {
+    test('ciel dégagé par défaut, pluie quand le tirage est bas', () {
+      final clear = createSimulation();
+      expect(clear.currentWeather, Weather.clear);
+      final rainy = createSimulation(random: FixedRandomSource(nextValue: 0.1));
+      expect(rainy.currentWeather, Weather.rain);
+    });
+
+    test('la pluie consomme plus de carburant et ralentit le trajet', () {
+      final clear = createSimulation();
+      final rainy = createSimulation(random: FixedRandomSource(nextValue: 0.1));
+      clear.drive(50);
+      rainy.drive(50);
+      expect(rainy.fuelLevel, lessThan(clear.fuelLevel));
+      expect(rainy.totalJourneyTimeHours, greaterThan(clear.totalJourneyTimeHours));
+    });
+
+    test('la météo est journalisée à chaque tronçon', () {
+      final messages = <String>[];
+      final simulation = createSimulation(onLog: messages.add);
+      simulation.drive(1000);
+      simulation.arriveAtCity();
+      expect(messages.any((message) => message.startsWith('Météo du tronçon 2')), isTrue);
+    });
+  });
+
+  group('Véhicules', () {
+    test('le choix du véhicule fixe la capacité', () {
+      final simulation = createSimulation(vehicle: testVehicle);
+      final renault = buildVehicleCatalog().firstWhere((vehicle) => vehicle.capacity == 9);
+      expect(simulation.selectVehicle(renault), isTrue);
+      expect(simulation.maxPassengerCapacity, 9);
+      for (var index = 0; index < 10; index++) {
+        book(simulation, name: 'P$index', destinationIndex: 1);
+      }
+      expect(simulation.reservations, hasLength(9));
+    });
+
+    test('le véhicule ne change plus après le départ', () {
+      final simulation = createSimulation();
+      simulation.drive(10);
+      expect(simulation.selectVehicle(buildVehicleCatalog().first), isFalse);
+    });
   });
 
   group('Économie et réservations', () {
@@ -134,7 +207,9 @@ void main() {
     });
 
     test('capacité atteinte : réservation refusée', () {
-      final simulation = createSimulation(capacity: 1);
+      final simulation = createSimulation(
+        vehicle: const VehicleModel(id: 'petit', name: 'Petit', capacity: 1, speedFactor: 1, fuelFactor: 1),
+      );
       book(simulation, name: 'A', destinationIndex: 1);
       book(simulation, name: 'B', destinationIndex: 1);
       expect(simulation.reservations, hasLength(1));
@@ -160,9 +235,23 @@ void main() {
   group('Rencontres sur la route', () {
     test('une conduite produit un croisement journalisé', () {
       final messages = <String>[];
-      final simulation = createSimulation(onLog: messages.add);
+      final simulation = createSimulation(
+        roadTraffic: buildRoadTraffic(),
+        onLog: messages.add,
+      );
       simulation.drive(50);
       expect(messages.any((message) => message.contains('Croisement : Sprinter Cotrans')), isTrue);
+    });
+
+    test('un croisement ajoute son retard au temps de trajet', () {
+      final withTraffic = createSimulation(roadTraffic: buildRoadTraffic());
+      final withoutTraffic = createSimulation();
+      withTraffic.drive(50);
+      withoutTraffic.drive(50);
+      expect(
+        withTraffic.totalJourneyTimeHours - withoutTraffic.totalJourneyTimeHours,
+        closeTo(TrafficVehicleType.sprinter.delayHours, 0.0001),
+      );
     });
   });
 
@@ -192,6 +281,7 @@ void main() {
       expect(simulation.isJourneyCompleted, isTrue);
       expect(simulation.isGameOver, isFalse);
       expect(completedCount, 1);
+      expect(simulation.progressFraction, closeTo(1, 0.0001));
     });
   });
 }
