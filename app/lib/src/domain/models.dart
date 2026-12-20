@@ -8,6 +8,19 @@ enum RoadCondition {
   final String label;
 }
 
+enum Weather {
+  clear('Ciel dégagé', 1.0, 1.0, 1.0),
+  rain('Pluie', 0.8, 1.1, 1.2),
+  fog('Brouillard', 0.7, 1.05, 1.0);
+
+  const Weather(this.label, this.speedFactor, this.fuelFactor, this.breakdownFactor);
+
+  final String label;
+  final double speedFactor;
+  final double fuelFactor;
+  final double breakdownFactor;
+}
+
 enum RegionMadagascar {
   analamanga('Analamanga'),
   vakinankaratra('Vakinankaratra'),
@@ -38,13 +51,15 @@ enum RegionMadagascar {
 }
 
 enum TrafficVehicleType {
-  sprinter('Sprinter'),
-  semiRemorque('Camion semi-remorque'),
-  suv4x4('4x4'),
-  zebuCart('Charrette à zébu');
+  sprinter('Sprinter', 0.05),
+  semiRemorque('Camion semi-remorque', 0.1),
+  suv4x4('4x4', 0.0),
+  zebuCart('Charrette à zébu', 0.25);
 
-  const TrafficVehicleType(this.label);
+  const TrafficVehicleType(this.label, this.delayHours);
+
   final String label;
+  final double delayHours;
 }
 
 enum TicketPurchaseMethod {
@@ -66,6 +81,22 @@ class TrafficVehicle {
   final String name;
   final TrafficVehicleType type;
   final double speedKmh;
+}
+
+class VehicleModel {
+  const VehicleModel({
+    required this.id,
+    required this.name,
+    required this.capacity,
+    required this.speedFactor,
+    required this.fuelFactor,
+  });
+
+  final String id;
+  final String name;
+  final int capacity;
+  final double speedFactor;
+  final double fuelFactor;
 }
 
 class City {
