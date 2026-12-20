@@ -17,3 +17,6 @@ __pycache__/
 .venv/
 venv/
 .env
+
+# Sauvegardes créées par deploy_archives.py
+.carnag-backups/
