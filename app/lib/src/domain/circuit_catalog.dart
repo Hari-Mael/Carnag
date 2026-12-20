@@ -1,13 +1,13 @@
 import 'models.dart';
 
-const int defaultPassengerCapacity = 18;
-const String vehicleModelLabel = 'Mercedes-Benz Sprinter (9 à 18 places)';
-const List<String> cooperativeFleetTypes = [
-  'Mercedes Sprinter',
-  'Mazda TCT',
-  'Hyundai County',
-  'Renault Master',
-];
+List<VehicleModel> buildVehicleCatalog() {
+  return const [
+    VehicleModel(id: 'mercedes-sprinter', name: 'Mercedes Sprinter', capacity: 18, speedFactor: 1.0, fuelFactor: 1.0),
+    VehicleModel(id: 'mazda-tct', name: 'Mazda TCT', capacity: 15, speedFactor: 1.0, fuelFactor: 0.95),
+    VehicleModel(id: 'hyundai-county', name: 'Hyundai County', capacity: 18, speedFactor: 0.9, fuelFactor: 1.2),
+    VehicleModel(id: 'renault-master', name: 'Renault Master', capacity: 9, speedFactor: 1.05, fuelFactor: 0.9),
+  ];
+}
 
 City _city({
   required String name,
