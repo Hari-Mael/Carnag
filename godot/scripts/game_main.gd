@@ -247,11 +247,32 @@ func _build_hud() -> void:
 	layer.add_child(_journal)
 
 	_steering_hud = SteeringWheelHud.new()
-	_steering_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_steering_hud.custom_minimum_size = Vector2(240.0, 240.0)
-	_steering_hud.size = Vector2(240.0, 240.0)
-	_steering_hud.position = Vector2(-120.0, -300.0)
+	_steering_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_steering_hud.offset_left = 16.0
+	_steering_hud.offset_top = -300.0
+	_steering_hud.offset_right = 236.0
+	_steering_hud.offset_bottom = -80.0
 	layer.add_child(_steering_hud)
+
+	var steer_buttons := HBoxContainer.new()
+	steer_buttons.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	steer_buttons.offset_left = 16.0
+	steer_buttons.offset_top = -72.0
+	steer_buttons.offset_right = 236.0
+	steer_buttons.offset_bottom = -16.0
+	layer.add_child(steer_buttons)
+	_add_hold_button(steer_buttons, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0, Vector2(100.0, 56.0))
+	_add_hold_button(steer_buttons, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0, Vector2(100.0, 56.0))
+
+	var pedals := VBoxContainer.new()
+	pedals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	pedals.offset_left = -200.0
+	pedals.offset_top = -260.0
+	pedals.offset_right = -16.0
+	pedals.offset_bottom = -16.0
+	layer.add_child(pedals)
+	_add_hold_button(pedals, "GAZ", func(pressed: bool) -> void: _throttle = pressed, Vector2(184.0, 130.0))
+	_add_hold_button(pedals, "Frein", func(pressed: bool) -> void: _brake = pressed, Vector2(184.0, 70.0))
 
 	_booking = BookingPanel.new()
 	_booking.setup(_sim)
@@ -267,20 +288,18 @@ func _build_hud() -> void:
 	_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_layer.add_child(_map)
 
-	var controls := HBoxContainer.new()
-	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	controls.alignment = BoxContainer.ALIGNMENT_CENTER
-	layer.add_child(controls)
-	_add_hold_button(controls, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0)
-	_add_hold_button(controls, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0)
-	_add_hold_button(controls, "Gaz", func(pressed: bool) -> void: _throttle = pressed)
-	_add_hold_button(controls, "Frein", func(pressed: bool) -> void: _brake = pressed)
-	_add_button(controls, "Arriver", func() -> void: _on_arrive_pressed())
-	_add_button(controls, "Plein", func() -> void: _sim.refuel(100.0))
-	_add_button(controls, "Réparer", func() -> void: _sim.repair(100.0))
-	_add_button(controls, "Vue", func() -> void: _cockpit_view = not _cockpit_view)
-	_add_button(controls, "Réserver", func() -> void: _booking.visible = not _booking.visible)
-	_add_button(controls, "Carte", func() -> void: _toggle_map())
+	var actions := VBoxContainer.new()
+	actions.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	actions.offset_left = -170.0
+	actions.offset_top = 16.0
+	actions.offset_right = -16.0
+	layer.add_child(actions)
+	_add_button(actions, "Arriver", func() -> void: _on_arrive_pressed())
+	_add_button(actions, "Plein", func() -> void: _sim.refuel(100.0))
+	_add_button(actions, "Réparer", func() -> void: _sim.repair(100.0))
+	_add_button(actions, "Vue", func() -> void: _cockpit_view = not _cockpit_view)
+	_add_button(actions, "Réserver", func() -> void: _booking.visible = not _booking.visible)
+	_add_button(actions, "Carte", func() -> void: _toggle_map())
 
 
 func _add_button(parent: Control, text: String, action: Callable) -> void:
@@ -290,9 +309,11 @@ func _add_button(parent: Control, text: String, action: Callable) -> void:
 	parent.add_child(button)
 
 
-func _add_hold_button(parent: Control, text: String, action: Callable) -> void:
+func _add_hold_button(parent: Control, text: String, action: Callable, min_size: Vector2) -> void:
 	var button := Button.new()
 	button.text = text
+	button.custom_minimum_size = min_size
+	button.add_theme_font_size_override("font_size", 22)
 	button.button_down.connect(action.bind(true))
 	button.button_up.connect(action.bind(false))
 	parent.add_child(button)
