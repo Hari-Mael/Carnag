@@ -32,7 +32,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.0"
+          channel: stable
           cache: true
 
       - name: Générer le squelette Android
@@ -41,12 +41,12 @@ jobs:
       - name: Supprimer le test d'exemple généré
         run: rm -f test/widget_test.dart
 
-      - name: Fixer le minSdk à 21 (Android 5.0)
+      - name: Fixer le minSdk à 24 (Android 7.0)
         run: |
-          sed -i 's/flutter\.minSdkVersion/21/' android/app/build.gradle*
+          sed -i 's/flutter\.minSdkVersion/24/' android/app/build.gradle*
           grep -n "minSdk" android/app/build.gradle*
-          if ! grep -Eq "minSdk(Version)?( =| )? ?21" android/app/build.gradle*; then
-            echo "::error::minSdk n'est pas à 21 dans android/app/build.gradle*"
+          if ! grep -Eq "minSdk(Version)?( =| )? ?24" android/app/build.gradle*; then
+            echo "::error::minSdk n'est pas à 24 dans android/app/build.gradle*"
             exit 1
           fi
 
