@@ -1,7 +1,11 @@
-name: Dézipper les archives Carnag
+name: Dézipper les archives Carnag (automatique)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "*.zip"
 
 permissions:
   contents: write
