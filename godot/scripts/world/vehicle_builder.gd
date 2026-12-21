@@ -1,79 +1,213 @@
 class_name VehicleBuilder
 extends RefCounted
 
-const GLASS := Color(0.12, 0.18, 0.24)
-const CHROME := Color(0.8, 0.82, 0.84)
-const TIRE := Color(0.07, 0.07, 0.07)
-const RIM := Color(0.66, 0.68, 0.72)
-const HEADLIGHT := Color(1.0, 0.96, 0.7)
-const TAIL_LIGHT := Color(0.8, 0.08, 0.08)
-const DARK_TRIM := Color(0.14, 0.14, 0.16)
-const DESTINATION := Color(1.0, 0.8, 0.1)
+const SECTIONS := 30
+const POINTS := 28
+const SUPERELLIPSE := 0.4
+const GLASS := Color(0.09, 0.14, 0.2)
+const SKIRT := Color(0.1, 0.1, 0.12)
+const CHROME := Color(0.8, 0.82, 0.85)
+const TIRE := Color(0.06, 0.06, 0.07)
+const RIM := Color(0.7, 0.72, 0.76)
+const HEADLIGHT := Color(1.0, 0.97, 0.78)
+const TAIL_LIGHT := Color(0.85, 0.08, 0.08)
+const WHITE_TRIM := Color(0.96, 0.96, 0.96)
+
+const SPECS := {
+	"mercedes-sprinter": {
+		"length": 6.6, "height": 2.9, "width": 2.3, "slope": 0.12, "axles": 1,
+		"base": Color(0.93, 0.93, 0.95), "accent": Color(0.1, 0.38, 0.82),
+		"window_top": 2.45, "window_bottom": 1.55,
+	},
+	"mazda-tct": {
+		"length": 7.2, "height": 3.0, "width": 2.4, "slope": 0.22, "axles": 1,
+		"base": Color(0.92, 0.45, 0.12), "accent": Color(0.15, 0.15, 0.17),
+		"window_top": 2.55, "window_bottom": 1.4,
+	},
+	"hyundai-county": {
+		"length": 8.4, "height": 3.3, "width": 2.55, "slope": 0.38, "axles": 2,
+		"base": Color(0.42, 0.85, 0.2), "accent": Color(0.05, 0.05, 0.06),
+		"window_top": 2.75, "window_bottom": 1.25,
+	},
+	"renault-master": {
+		"length": 6.4, "height": 2.85, "width": 2.2, "slope": 0.1, "axles": 1,
+		"base": Color(0.75, 0.76, 0.8), "accent": Color(0.8, 0.15, 0.15),
+		"window_top": 2.4, "window_bottom": 1.6,
+	},
+}
 
 
-static func build_bus(root: Node3D, size: Vector3, body: Color, trim: Color) -> void:
-	var half_w := size.x * 0.5
-	var half_l := size.z * 0.5
-	var height := size.y
-	_part(root, Vector3(size.x, 0.45, size.z), Vector3(0.0, 0.5, 0.0), DARK_TRIM)
-	_part(root, Vector3(size.x, height - 0.9, size.z - 1.6), Vector3(0.0, 0.5 + (height - 0.9) * 0.5, 0.8), body)
-	_part(root, Vector3(size.x - 0.12, height - 1.3, 1.2), Vector3(0.0, 0.5 + (height - 1.3) * 0.5, -half_l + 0.6), body)
-	_part(root, Vector3(size.x - 0.2, 0.22, size.z - 0.2), Vector3(0.0, height + 0.42, 0.0), body.lightened(0.12))
-	_part(root, Vector3(size.x - 0.35, 0.3, 1.4), Vector3(0.0, height + 0.62, 1.2), CHROME)
-	_part(root, Vector3(size.x - 0.5, 1.15, 0.07), Vector3(0.0, height - 0.45, -half_l + 0.15), GLASS, Vector3(-28.0, 0.0, 0.0))
-	_part(root, Vector3(size.x - 0.3, 0.08, 0.5), Vector3(0.0, height + 0.05, -half_l + 0.5), DARK_TRIM)
-	_part(root, Vector3(size.x - 0.5, 0.26, 0.05), Vector3(0.0, height + 0.12, -half_l + 0.02), DESTINATION)
-	_part(root, Vector3(size.x + 0.02, 0.16, size.z - 1.4), Vector3(0.0, height * 0.5 + 0.1, 0.8), trim)
+static func build(root: Node3D, vehicle_id: String) -> Vector3:
+	var spec: Dictionary = SPECS.get(vehicle_id, SPECS["mercedes-sprinter"])
+	var length: float = spec["length"]
+	var height: float = spec["height"]
+	var width: float = spec["width"]
+	_loft_body(root, spec)
+	_add_wheels(root, spec)
+	_add_lights_and_trim(root, spec)
+	return Vector3(width, height, length)
+
+
+static func _loft_body(root: Node3D, spec: Dictionary) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	for index in range(SECTIONS + 1):
+		var t := float(index) / float(SECTIONS)
+		rings.append(_ring(t, spec))
+	for index in range(SECTIONS):
+		for point in range(POINTS):
+			var next_point := (point + 1) % POINTS
+			var a: Dictionary = rings[index][point]
+			var b: Dictionary = rings[index][next_point]
+			var c: Dictionary = rings[index + 1][point]
+			var d: Dictionary = rings[index + 1][next_point]
+			_tri(st, a, b, d)
+			_tri(st, a, d, c)
+	for end in [0, SECTIONS]:
+		var ring: Array = rings[end]
+		var center := Vector3.ZERO
+		for vertex in ring:
+			center += vertex["pos"]
+		center /= float(ring.size())
+		var center_vertex := {"pos": center, "color": ring[0]["color"]}
+		for point in range(POINTS):
+			var next_point := (point + 1) % POINTS
+			if end == 0:
+				_tri(st, center_vertex, ring[point], ring[next_point])
+			else:
+				_tri(st, center_vertex, ring[next_point], ring[point])
+	st.generate_normals()
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.mesh = st.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.35
+	material.metallic = 0.1
+	mesh_instance.material_override = material
+	root.add_child(mesh_instance)
+
+
+static func _ring(t: float, spec: Dictionary) -> Array:
+	var length: float = spec["length"]
+	var height: float = spec["height"]
+	var width: float = spec["width"]
+	var slope: float = spec["slope"]
+	var half_w := width * 0.5 * _width_profile(t)
+	var bottom := 0.55
+	var top := height * _top_profile(t, slope)
+	var mid := (bottom + top) * 0.5
+	var half_h := (top - bottom) * 0.5
+	var z := lerpf(-length * 0.5, length * 0.5, t)
+	var ring: Array = []
+	for point in range(POINTS):
+		var theta := TAU * float(point) / float(POINTS)
+		var cos_t := cos(theta)
+		var sin_t := sin(theta)
+		var x := half_w * signf(cos_t) * pow(absf(cos_t), SUPERELLIPSE)
+		var y := mid + half_h * signf(sin_t) * pow(absf(sin_t), SUPERELLIPSE)
+		var pos := Vector3(x, y, z)
+		ring.append({"pos": pos, "color": _paint(pos, t, spec)})
+	return ring
+
+
+static func _width_profile(t: float) -> float:
+	var front := smoothstep(0.0, 0.12, t)
+	var rear := 1.0 - 0.05 * smoothstep(0.9, 1.0, t)
+	return (0.45 + 0.55 * front) * rear
+
+
+static func _top_profile(t: float, slope: float) -> float:
+	var windshield := smoothstep(0.0, 0.2, t)
+	var rear := 1.0 - 0.04 * smoothstep(0.85, 1.0, t)
+	return (1.0 - slope * (1.0 - windshield)) * rear
+
+
+static func _paint(pos: Vector3, t: float, spec: Dictionary) -> Color:
+	var width: float = spec["width"]
+	var window_top: float = spec["window_top"]
+	var window_bottom: float = spec["window_bottom"]
+	var base: Color = spec["base"]
+	var accent: Color = spec["accent"]
+	var side := absf(pos.x) > width * 0.36
+	if pos.y < 0.95:
+		return SKIRT
+	if side and t > 0.1 and t < 0.9 and pos.y > window_bottom and pos.y < window_top:
+		return GLASS
+	if t < 0.13 and not side and pos.y > 1.3 and pos.y < window_top + 0.1:
+		return GLASS
+	if side and pos.y > 2.0 and pos.y < 2.14:
+		return accent
+	if side and pos.y > 0.95 and pos.y < 1.08:
+		return accent
+	return base
+
+
+static func _add_wheels(root: Node3D, spec: Dictionary) -> void:
+	var length: float = spec["length"]
+	var width: float = spec["width"]
+	var axles: int = spec["axles"]
+	var axle_positions := [-length * 0.5 + 1.2]
+	axle_positions.append(length * 0.5 - 1.3)
+	if axles == 2:
+		axle_positions.append(length * 0.5 - 2.5)
+	for z in axle_positions:
+		for side in [-1.0, 1.0]:
+			var pos := Vector3(side * (width * 0.5 - 0.05), 0.5, z)
+			_cylinder(root, 0.5, 0.36, pos, TIRE)
+			_cylinder(root, 0.28, 0.4, pos, RIM)
+			var arch := MeshInstance3D.new()
+			var arch_box := BoxMesh.new()
+			arch_box.size = Vector3(0.18, 0.2, 1.3)
+			arch.mesh = arch_box
+			arch.material_override = _material(SKIRT)
+			arch.position = Vector3(side * (width * 0.5 + 0.01), 1.05, z)
+			root.add_child(arch)
+
+
+static func _add_lights_and_trim(root: Node3D, spec: Dictionary) -> void:
+	var length: float = spec["length"]
+	var height: float = spec["height"]
+	var width: float = spec["width"]
+	var top := height * 0.98
 	for side in [-1.0, 1.0]:
-		var x: float = side * (half_w + 0.01)
-		for index in range(4):
-			_part(root, Vector3(0.05, 0.95, 1.45), Vector3(x, 2.45, -half_l + 2.4 + index * 1.6), GLASS)
-		_part(root, Vector3(0.06, 1.95, 1.0), Vector3(side * (half_w + 0.02), 1.65, -half_l + 1.3), GLASS)
-		_part(root, Vector3(0.07, 0.25, size.z - 0.4), Vector3(side * (half_w + 0.02), 0.9, 0.0), DARK_TRIM)
-		_part(root, Vector3(0.22, 0.36, 0.08), Vector3(side * (half_w + 0.28), 2.9, -half_l + 0.7), DARK_TRIM)
-		_part(root, Vector3(0.08, 0.08, 0.6), Vector3(side * (half_w + 0.12), 2.9, -half_l + 0.7), CHROME)
-		_part(root, Vector3(0.34, 0.2, 0.06), Vector3(side * 0.82, 1.35, -half_l - 0.02), HEADLIGHT)
-		_part(root, Vector3(0.3, 0.22, 0.06), Vector3(side * 0.82, 1.35, half_l + 0.02), TAIL_LIGHT)
-	_part(root, Vector3(size.x - 0.6, 0.42, 0.06), Vector3(0.0, 0.92, -half_l - 0.02), DARK_TRIM)
-	_part(root, Vector3(size.x, 0.32, 0.26), Vector3(0.0, 0.55, -half_l - 0.1), DARK_TRIM)
-	_part(root, Vector3(size.x, 0.32, 0.26), Vector3(0.0, 0.55, half_l + 0.1), DARK_TRIM)
-	for side in [-1.0, 1.0]:
-		for z in [-half_l + 1.4, half_l - 1.5]:
-			_part(root, Vector3(0.2, 0.2, 1.1), Vector3(side * (half_w + 0.02), 1.05, z), DARK_TRIM)
-			_wheel(root, Vector3(side * (half_w - 0.02), 0.5, z))
+		_box(root, Vector3(0.34, 0.2, 0.06), Vector3(side * width * 0.33, 1.45, -length * 0.5 - 0.01), HEADLIGHT)
+		_box(root, Vector3(0.3, 0.2, 0.06), Vector3(side * width * 0.33, 1.45, length * 0.5 + 0.01), TAIL_LIGHT)
+		_box(root, Vector3(0.2, 0.3, 0.1), Vector3(side * (width * 0.5 + 0.22), 2.35, -length * 0.5 + 0.8), GLASS)
+		_box(root, Vector3(0.08, 0.08, 0.5), Vector3(side * (width * 0.5 + 0.1), 2.35, -length * 0.5 + 0.8), CHROME)
+	_box(root, Vector3(width * 0.9, 0.3, 0.18), Vector3(0.0, 0.6, -length * 0.5 - 0.08), SKIRT)
+	_box(root, Vector3(width * 0.8, 0.38, 0.05), Vector3(0.0, 1.0, -length * 0.5 - 0.02), SKIRT)
+	_box(root, Vector3(width * 0.7, 0.45, 0.2), Vector3(0.0, 0.6, length * 0.5 + 0.08), SKIRT)
+	_box(root, Vector3(width * 0.6, 0.35, 0.8), Vector3(0.0, top + 0.18, length * 0.25), CHROME)
+	_box(root, Vector3(width * 0.7, 0.08, 0.7), Vector3(0.0, top + 0.02, -length * 0.5 + 0.9), WHITE_TRIM)
 
 
-static func _wheel(root: Node3D, pos: Vector3) -> void:
-	var tire := MeshInstance3D.new()
-	var tire_mesh := CylinderMesh.new()
-	tire_mesh.top_radius = 0.5
-	tire_mesh.bottom_radius = 0.5
-	tire_mesh.height = 0.4
-	tire.mesh = tire_mesh
-	tire.material_override = _material(TIRE)
-	tire.position = pos
-	tire.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	root.add_child(tire)
-	var rim := MeshInstance3D.new()
-	var rim_mesh := CylinderMesh.new()
-	rim_mesh.top_radius = 0.28
-	rim_mesh.bottom_radius = 0.28
-	rim_mesh.height = 0.42
-	rim.mesh = rim_mesh
-	rim.material_override = _material(RIM)
-	rim.position = pos
-	rim.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	root.add_child(rim)
+static func _tri(st: SurfaceTool, a: Dictionary, b: Dictionary, c: Dictionary) -> void:
+	for vertex in [a, b, c]:
+		st.set_color(vertex["color"])
+		st.add_vertex(vertex["pos"])
 
 
-static func _part(root: Node3D, size: Vector3, pos: Vector3, color: Color, rotation: Vector3 = Vector3.ZERO) -> void:
+static func _cylinder(root: Node3D, radius: float, thickness: float, pos: Vector3, color: Color) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = thickness
+	mesh_instance.mesh = cylinder
+	mesh_instance.material_override = _material(color)
+	mesh_instance.position = pos
+	mesh_instance.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	root.add_child(mesh_instance)
+
+
+static func _box(root: Node3D, size: Vector3, pos: Vector3, color: Color) -> void:
 	var mesh_instance := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _material(color)
 	mesh_instance.position = pos
-	mesh_instance.rotation_degrees = rotation
 	root.add_child(mesh_instance)
 
 
