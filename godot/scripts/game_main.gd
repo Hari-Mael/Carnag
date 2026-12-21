@@ -13,6 +13,10 @@ const COCKPIT_OFFSET := Vector3(0.0, 1.9, 0.6)
 const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
 const DEFAULT_MONTH := 12
+const BUS_SIZE := Vector3(2.4, 2.8, 6.2)
+const GROUND_COLOR := Color(0.42, 0.72, 0.34)
+const BUS_RED := Color(0.86, 0.12, 0.12)
+const BUS_WHITE := Color(0.96, 0.96, 0.96)
 
 var _sim: TaxiSimulation
 var _rng := RandomNumberGenerator.new()
@@ -21,6 +25,7 @@ var _interior: BusInterior
 var _camera: Camera3D
 var _environment: Environment
 var _weather_fx: WeatherFx
+var _steering_hud: SteeringWheelHud
 var _cockpit_view := false
 var _speed_kmh := 0.0
 var _vehicle_speed_factor := 1.0
@@ -84,6 +89,7 @@ func _physics_process(delta: float) -> void:
 	_bus.position.x = clampf(_bus.position.x, -ROAD_HALF_WIDTH, ROAD_HALF_WIDTH)
 	_bus.rotation.y = -steer_input * 0.15 * clampf(_speed_kmh / 40.0, 0.0, 1.0)
 	_interior.update_steering(steer_input)
+	_steering_hud.set_steer(steer_input)
 	_sync_visuals()
 
 
@@ -92,18 +98,29 @@ func _process(_delta: float) -> void:
 	_camera.global_position = _bus.global_transform * offset
 	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
 	_weather_fx.follow(_bus.global_position)
+	_steering_hud.visible = not _cockpit_view
 
 
 func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
+	sun.light_energy = 1.1
+	sun.shadow_enabled = true
 	add_child(sun)
 
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.22, 0.52, 0.9)
+	sky_material.sky_horizon_color = Color(0.7, 0.87, 1.0)
+	sky_material.ground_horizon_color = Color(0.55, 0.75, 0.5)
+	sky_material.ground_bottom_color = Color(0.3, 0.5, 0.25)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+
 	_environment = Environment.new()
-	_environment.background_mode = Environment.BG_COLOR
-	_environment.background_color = Color(0.55, 0.75, 0.95)
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = Color(0.8, 0.8, 0.8)
+	_environment.background_mode = Environment.BG_SKY
+	_environment.sky = sky
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_environment.ambient_light_energy = 0.8
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = _environment
 	add_child(world_environment)
@@ -113,44 +130,91 @@ func _build_world() -> void:
 	_weather_fx.setup(_environment)
 
 	var road_length := _total_km * KM_TO_WORLD
-	_add_solid_box(Vector3(400.0, 1.0, road_length + 200.0), Vector3(0.0, -0.5, -road_length * 0.5), Color(0.35, 0.6, 0.3))
-	_add_visual_box(Vector3(10.0, 0.05, road_length + 40.0), Vector3(0.0, 0.03, -road_length * 0.5), Color(0.22, 0.22, 0.24))
+	_add_solid_box(Vector3(500.0, 1.0, road_length + 260.0), Vector3(0.0, -0.5, -road_length * 0.5), GROUND_COLOR)
+	var road := RoadBuilder.new()
+	add_child(road)
+	road.build(road_length)
 
 	var cities: Array = _sim.cities()
-	for city in cities:
+	var last_index := cities.size() - 1
+	for index in range(cities.size()):
+		var city: Dictionary = cities[index]
+		var z := -float(city["km"]) * KM_TO_WORLD
+		var important := index == 0 or index == last_index or bool(city["overnight"])
+		var builder := CityBuilder.new()
+		add_child(builder)
+		builder.build_city(String(city["name"]), z, important)
 		var label := Label3D.new()
 		label.text = "%s · %s" % [String(city["name"]), String(city["region"])]
 		label.pixel_size = 0.02
+		label.font_size = 48
+		label.outline_size = 12
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.position = Vector3(ROAD_HALF_WIDTH + 2.0, 3.0, -float(city["km"]) * KM_TO_WORLD)
+		label.position = Vector3(ROAD_HALF_WIDTH + 6.0, 9.0, z)
 		add_child(label)
+
+	var traffic := Traffic.new()
+	add_child(traffic)
+	traffic.build(road_length)
 
 
 func _build_bus() -> void:
 	_bus = CharacterBody3D.new()
-	var size := Vector3(2.4, 2.6, 6.0)
-	var shell := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	shell.mesh = box
-	shell.material_override = _material(Color(0.85, 0.1, 0.1))
-	shell.position = Vector3(0.0, size.y * 0.5, 0.0)
-	_bus.add_child(shell)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = size
+	shape.size = BUS_SIZE
 	collision.shape = shape
-	collision.position = Vector3(0.0, size.y * 0.5, 0.0)
+	collision.position = Vector3(0.0, BUS_SIZE.y * 0.5, 0.0)
 	_bus.add_child(collision)
+
+	var body_height := BUS_SIZE.y
+	_add_bus_part(Vector3(BUS_SIZE.x, 0.35, BUS_SIZE.z), Vector3(0.0, 0.25, 0.0), Color(0.2, 0.2, 0.22))
+	_add_bus_part(Vector3(BUS_SIZE.x, 0.25, BUS_SIZE.z), Vector3(0.0, body_height, 0.0), BUS_RED)
+	_add_bus_part(Vector3(BUS_SIZE.x, 0.3, BUS_SIZE.z), Vector3(0.0, body_height + 0.12, 0.0), BUS_WHITE)
+	_add_bus_part(Vector3(0.12, body_height - 0.6, BUS_SIZE.z), Vector3(BUS_SIZE.x * 0.5, body_height * 0.5 + 0.2, 0.0), BUS_RED)
+	_add_bus_part(Vector3(0.12, body_height - 0.6, BUS_SIZE.z), Vector3(-BUS_SIZE.x * 0.5, body_height * 0.5 + 0.2, 0.0), BUS_RED)
+	_add_bus_part(Vector3(BUS_SIZE.x - 0.2, body_height - 0.6, 0.12), Vector3(0.0, body_height * 0.5 + 0.2, -BUS_SIZE.z * 0.5), BUS_RED)
+	_add_bus_part(Vector3(BUS_SIZE.x - 0.2, body_height - 0.6, 0.12), Vector3(0.0, body_height * 0.5 + 0.2, BUS_SIZE.z * 0.5), BUS_RED)
+	for side in [-1.0, 1.0]:
+		_add_bus_part(Vector3(0.06, 1.0, BUS_SIZE.z - 1.0), Vector3(side * (BUS_SIZE.x * 0.5 + 0.02), 1.7, 0.0), Color(0.16, 0.22, 0.28))
+		_add_bus_part(Vector3(0.06, 1.0, BUS_SIZE.z - 1.0), Vector3(side * (BUS_SIZE.x * 0.5 + 0.02), 3.3, 0.0), Color(0.16, 0.22, 0.28))
+		_add_bus_part(Vector3(0.07, 0.18, BUS_SIZE.z + 0.1), Vector3(side * (BUS_SIZE.x * 0.5 + 0.03), 2.6, 0.0), BUS_WHITE)
+	_add_bus_part(Vector3(BUS_SIZE.x - 0.3, 0.5, 0.08), Vector3(0.0, 1.2, -BUS_SIZE.z * 0.5 - 0.02), Color(0.14, 0.18, 0.22))
+	for side in [-1.0, 1.0]:
+		_add_bus_part(Vector3(0.3, 0.25, 0.1), Vector3(side * 0.8, 0.9, -BUS_SIZE.z * 0.5 - 0.06), Color(1.0, 0.95, 0.6))
+	for x in [-1.0, 1.0]:
+		for z in [-2.0, 2.0]:
+			var wheel := MeshInstance3D.new()
+			var cylinder := CylinderMesh.new()
+			cylinder.top_radius = 0.5
+			cylinder.bottom_radius = 0.5
+			cylinder.height = 0.35
+			wheel.mesh = cylinder
+			wheel.material_override = _material(Color(0.07, 0.07, 0.07))
+			wheel.position = Vector3(x * (BUS_SIZE.x * 0.5 - 0.1), 0.5, z)
+			wheel.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+			_bus.add_child(wheel)
+
 	_interior = BusInterior.new()
 	_bus.add_child(_interior)
 	_interior.build(_sim.capacity())
 	add_child(_bus)
 
 
+func _add_bus_part(size: Vector3, pos: Vector3, color: Color) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh_instance.mesh = box
+	mesh_instance.material_override = _material(color)
+	mesh_instance.position = pos
+	_bus.add_child(mesh_instance)
+
+
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.current = true
+	_camera.fov = 70.0
 	add_child(_camera)
 
 
@@ -163,6 +227,9 @@ func _build_hud() -> void:
 	layer.add_child(panel)
 	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month"]:
 		var label := Label.new()
+		label.add_theme_font_size_override("font_size", 16)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 4)
 		panel.add_child(label)
 		_labels[key] = label
 
@@ -173,8 +240,18 @@ func _build_hud() -> void:
 	panel.add_child(_vehicle_picker)
 
 	_journal = Label.new()
-	_journal.position = Vector2(16.0, 300.0)
+	_journal.position = Vector2(16.0, 330.0)
+	_journal.add_theme_font_size_override("font_size", 14)
+	_journal.add_theme_color_override("font_outline_color", Color.BLACK)
+	_journal.add_theme_constant_override("outline_size", 4)
 	layer.add_child(_journal)
+
+	_steering_hud = SteeringWheelHud.new()
+	_steering_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_steering_hud.custom_minimum_size = Vector2(240.0, 240.0)
+	_steering_hud.size = Vector2(240.0, 240.0)
+	_steering_hud.position = Vector2(-120.0, -300.0)
+	layer.add_child(_steering_hud)
 
 	_booking = BookingPanel.new()
 	_booking.setup(_sim)
@@ -309,16 +386,6 @@ func _add_solid_box(size: Vector3, pos: Vector3, color: Color) -> void:
 	collision.shape = shape
 	body.add_child(collision)
 	add_child(body)
-
-
-func _add_visual_box(size: Vector3, pos: Vector3, color: Color) -> void:
-	var mesh_instance := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(color)
-	mesh_instance.position = pos
-	add_child(mesh_instance)
 
 
 func _material(color: Color) -> StandardMaterial3D:
