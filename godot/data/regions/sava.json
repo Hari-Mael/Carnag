@@ -1,0 +1,19 @@
+{
+  "id": "sava",
+  "name": "Sava",
+  "chef_lieu": "Sambava",
+  "coords": {
+    "lon": 50.17,
+    "lat": -14.27
+  },
+  "cyclone_exposure": 0.9,
+  "rain_exposure": 0.9,
+  "fog_exposure": 0.05,
+  "notes": "Nord-est, vanille et girofle. Parmi les cinq régions les plus frappées entre 2000 et 2023 (ACAPS).",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

@@ -12,11 +12,15 @@ const CHASE_OFFSET := Vector3(0.0, 3.5, 9.0)
 const COCKPIT_OFFSET := Vector3(0.0, 1.9, 0.6)
 const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
+const DEFAULT_MONTH := 12
 
 var _sim: TaxiSimulation
 var _rng := RandomNumberGenerator.new()
 var _bus: CharacterBody3D
+var _interior: BusInterior
 var _camera: Camera3D
+var _environment: Environment
+var _weather_fx: WeatherFx
 var _cockpit_view := false
 var _speed_kmh := 0.0
 var _vehicle_speed_factor := 1.0
@@ -27,13 +31,18 @@ var _total_km := 0.0
 var _labels := {}
 var _journal: Label
 var _log_lines: Array = []
+var _vehicle_picker: OptionButton
+var _booking: BookingPanel
+var _map: RouteMap
+var _map_layer: Control
+var _last_weather_id := ""
 
 
 func _ready() -> void:
 	_rng.randomize()
 	var vehicle: Dictionary = GameData.vehicles()[0]
 	_vehicle_speed_factor = float(vehicle["speed"])
-	_sim = TaxiSimulation.new(GameData.circuits(), vehicle, _rng, GameData.road_traffic())
+	_sim = TaxiSimulation.new(GameData.circuits(), vehicle, _rng, GameData.road_traffic(), GameData.GAUGE_MAX, DEFAULT_MONTH)
 	_sim.log_message.connect(_on_log_message)
 	_sim.game_over.connect(_on_game_over)
 	_sim.journey_completed.connect(_on_journey_completed)
@@ -74,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	_bus.move_and_slide()
 	_bus.position.x = clampf(_bus.position.x, -ROAD_HALF_WIDTH, ROAD_HALF_WIDTH)
 	_bus.rotation.y = -steer_input * 0.15 * clampf(_speed_kmh / 40.0, 0.0, 1.0)
+	_interior.update_steering(steer_input)
 	_sync_visuals()
 
 
@@ -81,6 +91,7 @@ func _process(_delta: float) -> void:
 	var offset: Vector3 = COCKPIT_OFFSET if _cockpit_view else CHASE_OFFSET
 	_camera.global_position = _bus.global_transform * offset
 	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
+	_weather_fx.follow(_bus.global_position)
 
 
 func _build_world() -> void:
@@ -88,14 +99,18 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
 	add_child(sun)
 
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.55, 0.75, 0.95)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.8, 0.8, 0.8)
+	_environment = Environment.new()
+	_environment.background_mode = Environment.BG_COLOR
+	_environment.background_color = Color(0.55, 0.75, 0.95)
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.ambient_light_color = Color(0.8, 0.8, 0.8)
 	var world_environment := WorldEnvironment.new()
-	world_environment.environment = environment
+	world_environment.environment = _environment
 	add_child(world_environment)
+
+	_weather_fx = WeatherFx.new()
+	add_child(_weather_fx)
+	_weather_fx.setup(_environment)
 
 	var road_length := _total_km * KM_TO_WORLD
 	_add_solid_box(Vector3(400.0, 1.0, road_length + 200.0), Vector3(0.0, -0.5, -road_length * 0.5), Color(0.35, 0.6, 0.3))
@@ -114,19 +129,22 @@ func _build_world() -> void:
 func _build_bus() -> void:
 	_bus = CharacterBody3D.new()
 	var size := Vector3(2.4, 2.6, 6.0)
-	var mesh_instance := MeshInstance3D.new()
+	var shell := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
-	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(Color(0.85, 0.1, 0.1))
-	mesh_instance.position = Vector3(0.0, size.y * 0.5, 0.0)
-	_bus.add_child(mesh_instance)
+	shell.mesh = box
+	shell.material_override = _material(Color(0.85, 0.1, 0.1))
+	shell.position = Vector3(0.0, size.y * 0.5, 0.0)
+	_bus.add_child(shell)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
 	collision.shape = shape
 	collision.position = Vector3(0.0, size.y * 0.5, 0.0)
 	_bus.add_child(collision)
+	_interior = BusInterior.new()
+	_bus.add_child(_interior)
+	_interior.build(_sim.capacity())
 	add_child(_bus)
 
 
@@ -143,14 +161,34 @@ func _build_hud() -> void:
 	var panel := VBoxContainer.new()
 	panel.position = Vector2(16.0, 16.0)
 	layer.add_child(panel)
-	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers"]:
+	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month"]:
 		var label := Label.new()
 		panel.add_child(label)
 		_labels[key] = label
 
+	_vehicle_picker = OptionButton.new()
+	for vehicle in GameData.vehicles():
+		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
+	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
+	panel.add_child(_vehicle_picker)
+
 	_journal = Label.new()
-	_journal.position = Vector2(16.0, 260.0)
+	_journal.position = Vector2(16.0, 300.0)
 	layer.add_child(_journal)
+
+	_booking = BookingPanel.new()
+	_booking.setup(_sim)
+	_booking.visible = false
+	_booking.position = Vector2(16.0, 480.0)
+	layer.add_child(_booking)
+
+	_map_layer = Control.new()
+	_map_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_layer.visible = false
+	layer.add_child(_map_layer)
+	_map = RouteMap.new()
+	_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_layer.add_child(_map)
 
 	var controls := HBoxContainer.new()
 	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -164,7 +202,8 @@ func _build_hud() -> void:
 	_add_button(controls, "Plein", func() -> void: _sim.refuel(100.0))
 	_add_button(controls, "Réparer", func() -> void: _sim.repair(100.0))
 	_add_button(controls, "Vue", func() -> void: _cockpit_view = not _cockpit_view)
-	_add_button(controls, "Réserver", func() -> void: _on_book_pressed())
+	_add_button(controls, "Réserver", func() -> void: _booking.visible = not _booking.visible)
+	_add_button(controls, "Carte", func() -> void: _toggle_map())
 
 
 func _add_button(parent: Control, text: String, action: Callable) -> void:
@@ -185,16 +224,48 @@ func _add_hold_button(parent: Control, text: String, action: Callable) -> void:
 func _on_arrive_pressed() -> void:
 	if _sim.arrive():
 		_speed_kmh = 0.0
+		_booking.refresh()
 
 
-func _on_book_pressed() -> void:
-	var cities: Array = _sim.cities()
-	var destination: int = mini(_sim.current_step() + 2, cities.size() - 1)
-	_sim.book_ticket("Passager %d" % (_sim.reservations().size() + 1), 1, destination, "guichet")
+func _on_vehicle_selected(index: int) -> void:
+	var vehicles: Array = GameData.vehicles()
+	if _sim.select_vehicle(vehicles[index]):
+		_vehicle_speed_factor = float(vehicles[index]["speed"])
+		_interior.build(_sim.capacity())
+		_interior.update_passengers(_sim.reservations().size())
+	else:
+		_vehicle_picker.select(_vehicle_index_of(_sim.vehicle()))
+
+
+func _vehicle_index_of(vehicle: Dictionary) -> int:
+	var vehicles: Array = GameData.vehicles()
+	for index in range(vehicles.size()):
+		if String(vehicles[index]["id"]) == String(vehicle["id"]):
+			return index
+	return 0
+
+
+func _toggle_map() -> void:
+	_map_layer.visible = not _map_layer.visible
+	if _map_layer.visible:
+		var circuit_regions: Array = []
+		for city in _sim.cities():
+			circuit_regions.append(String(city["region"]))
+		_map.set_data(Regions.all(), circuit_regions, String(_sim.cities()[_sim.current_step()]["region"]))
+
+
+func _apply_weather_visuals() -> void:
+	var weather_id := String(_sim.current_weather()["id"])
+	if weather_id != _last_weather_id:
+		_last_weather_id = weather_id
+		_weather_fx.apply(weather_id)
 
 
 func _sync_visuals() -> void:
 	_bus.position.z = -_sim.progress_fraction() * _total_km * KM_TO_WORLD
+	_apply_weather_visuals()
+	_interior.update_passengers(_sim.reservations().size())
+	_interior.update_dashboard(_speed_kmh, _sim.fuel(), _sim.health())
 	var cities: Array = _sim.cities()
 	var current: Dictionary = cities[_sim.current_step()]
 	var next_name := "Terminus" if _sim.is_journey_completed() else String(cities[_sim.current_step() + 1]["name"])
@@ -205,6 +276,7 @@ func _sync_visuals() -> void:
 	_labels["health"].text = "État : %.0f %%" % _sim.health()
 	_labels["speed"].text = "Vitesse : %d km/h" % int(_speed_kmh)
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]
+	_labels["month"].text = "Mois du voyage : %d" % _sim.month()
 
 
 func _on_log_message(message: String) -> void:

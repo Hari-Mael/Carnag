@@ -1,0 +1,19 @@
+{
+  "id": "analamanga",
+  "name": "Analamanga",
+  "chef_lieu": "Antananarivo",
+  "coords": {
+    "lon": 47.52,
+    "lat": -18.91
+  },
+  "cyclone_exposure": 0.05,
+  "rain_exposure": 0.6,
+  "fog_exposure": 0.5,
+  "notes": "Capitale sur les hautes terres. Environ 90 % des pluies entre novembre et mars (Tongasoa, 1991-2020).",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "GRMA 2026 (climat et risques)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

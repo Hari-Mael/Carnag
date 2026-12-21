@@ -14,9 +14,21 @@ const REPAIR_RECOVERY_PERCENT := 30.0
 const BREAKDOWN_HEALTH_THRESHOLD := 60.0
 const BREAKDOWN_CHANCE := 0.25
 const MAX_BOOKING_DAYS := 30
-const RAIN_PROBABILITY := 0.2
-const FOG_PROBABILITY := 0.3
-const DEFAULT_PASSENGER_CAPACITY := 18
+const RAINY_SEASON_RAIN_CHANCE := 0.6
+const DRY_SEASON_RAIN_CHANCE := 0.05
+const RAINY_SEASON_FOG_CHANCE := 0.1
+const DRY_SEASON_FOG_CHANCE := 0.35
+const CYCLONE_PEAK_CHANCE := 0.08
+const CYCLONE_WAIT_MIN_HOURS := 6.0
+const CYCLONE_WAIT_MAX_HOURS := 24.0
+const RAINY_SEASON_MONTHS := [11, 12, 1, 2, 3, 4]
+const CYCLONE_PEAK_MONTHS := [1, 2, 3]
+const SECURITY_INCIDENT_PER_KM := 0.0005
+const SECURITY_WAIT_ESCORTED_MIN_HOURS := 1.0
+const SECURITY_WAIT_ESCORTED_MAX_HOURS := 2.0
+const SECURITY_WAIT_UNESCORTED_MIN_HOURS := 4.0
+const SECURITY_WAIT_UNESCORTED_MAX_HOURS := 8.0
+const SECURITY_ESCORT_FEE := 20000
 
 
 static func vehicles() -> Array:
@@ -37,12 +49,22 @@ static func road_traffic() -> Array:
 	]
 
 
+static func is_rainy_season(month: int) -> bool:
+	return RAINY_SEASON_MONTHS.has(month)
+
+
+static func is_cyclone_peak(month: int) -> bool:
+	return CYCLONE_PEAK_MONTHS.has(month)
+
+
 static func weather(id: String) -> Dictionary:
 	match id:
 		"rain":
 			return {"id": "rain", "label": "Pluie", "speed": 0.8, "fuel": 1.1, "breakdown": 1.2}
 		"fog":
 			return {"id": "fog", "label": "Brouillard", "speed": 0.7, "fuel": 1.05, "breakdown": 1.0}
+		"cyclone":
+			return {"id": "cyclone", "label": "Cyclone / forte tempête", "speed": 0.4, "fuel": 1.3, "breakdown": 1.5}
 		_:
 			return {"id": "clear", "label": "Ciel dégagé", "speed": 1.0, "fuel": 1.0, "breakdown": 1.0}
 
@@ -69,6 +91,10 @@ static func purchase_label(id: String) -> String:
 			return "Guichet de la gare"
 
 
+static func purchase_methods() -> Array:
+	return ["guichet", "mobile", "car"]
+
+
 static func circuits() -> Array:
 	return [
 		{
@@ -80,8 +106,8 @@ static func circuits() -> Array:
 				_city("Antananarivo", "Analamanga", 0.0, 0.0, 0, "tarmac", false, true),
 				_city("Antsirabe", "Vakinankaratra", 170.0, 3.5, 25000, "bumpy", true, true),
 				_city("Ambositra", "Amoron'i Mania", 250.0, 5.5, 40000, "potholes"),
-				_city("Fianarantsoa", "Haute Matsiatra", 410.0, 9.0, 60000, "muddy", true, true),
-				_city("Ihosy", "Ihorombe", 600.0, 13.5, 90000, "tarmac", true, false),
+				_city("Fianarantsoa", "Haute Matsiatra", 410.0, 9.0, 60000, "muddy", true, true, false, true),
+				_city("Ihosy", "Ihorombe", 600.0, 13.5, 90000, "tarmac", true, false, false, true),
 				_city("Toliara", "Atsimo-Andrefana", 900.0, 18.0, 100000, "tarmac", false, true),
 			],
 		},
@@ -116,9 +142,9 @@ static func circuits() -> Array:
 			"cities": [
 				_city("Antananarivo", "Analamanga", 0.0, 0.0, 0, "tarmac", false, true),
 				_city("Fianarantsoa", "Haute Matsiatra", 410.0, 9.0, 60000, "muddy", true, true),
-				_city("Ihosy", "Ihorombe", 600.0, 13.5, 90000, "tarmac", true, true, true),
-				_city("Betroka", "Ihorombe", 718.0, 18.0, 115000, "potholes", true, true, true),
-				_city("Ambovombe", "Androy", 981.0, 27.0, 135000, "muddy", true, true, true),
+				_city("Ihosy", "Ihorombe", 600.0, 13.5, 90000, "tarmac", true, true, true, true),
+				_city("Betroka", "Ihorombe", 718.0, 18.0, 115000, "potholes", true, true, true, true),
+				_city("Ambovombe", "Androy", 981.0, 27.0, 135000, "muddy", true, true, true, true),
 				_city("Tolagnaro (Fort-Dauphin)", "Anosy", 1095.0, 28.5, 150000, "tarmac", true, true),
 			],
 		},
@@ -134,9 +160,11 @@ static func _city(
 	condition: String,
 	control: bool = false,
 	coop: bool = false,
-	overnight: bool = false
+	overnight: bool = false,
+	alert: bool = false
 ) -> Dictionary:
 	return {
+		"alert": alert,
 		"name": city_name,
 		"region": region,
 		"km": km,

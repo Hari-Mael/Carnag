@@ -1,0 +1,20 @@
+{
+  "id": "ihorombe",
+  "name": "Ihorombe",
+  "chef_lieu": "Ihosy",
+  "coords": {
+    "lon": 46.12,
+    "lat": -22.4
+  },
+  "cyclone_exposure": 0.15,
+  "rain_exposure": 0.3,
+  "fog_exposure": 0.3,
+  "notes": "Plateau semi-aride, carrefour RN7 et RN13. Cyclone Alvaro (2024) a touché la région. Zone à vigilance renforcée (France Diplomatie).",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "ECHO / ACAPS (cyclone Alvaro, janvier 2024)",
+    "France Diplomatie (fiche Madagascar)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

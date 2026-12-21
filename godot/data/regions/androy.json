@@ -1,0 +1,19 @@
+{
+  "id": "androy",
+  "name": "Androy",
+  "chef_lieu": "Ambovombe",
+  "coords": {
+    "lon": 46.1,
+    "lat": -25.18
+  },
+  "cyclone_exposure": 0.05,
+  "rain_exposure": 0.05,
+  "fog_exposure": 0.05,
+  "notes": "Sud semi-aride, précipitations parmi les plus faibles (GRMA). Vols de bétail (dahalo) signalés dans le sud.",
+  "sources": [
+    "GRMA 2026 (climat et risques)",
+    "GIZ 2021 (profil climatique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

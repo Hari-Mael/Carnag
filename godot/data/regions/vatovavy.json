@@ -1,0 +1,19 @@
+{
+  "id": "vatovavy",
+  "name": "Vatovavy",
+  "chef_lieu": "Mananjary",
+  "coords": {
+    "lon": 48.33,
+    "lat": -21.22
+  },
+  "cyclone_exposure": 0.8,
+  "rain_exposure": 0.9,
+  "fog_exposure": 0.05,
+  "notes": "Côte sud-est, séparée de Fitovinany depuis 2021. Cyclones et crues fréquents.",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "Loi 2021-010 (citée par Wikipédia)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

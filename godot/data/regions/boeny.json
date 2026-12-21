@@ -1,0 +1,19 @@
+{
+  "id": "boeny",
+  "name": "Boeny",
+  "chef_lieu": "Mahajanga",
+  "coords": {
+    "lon": 46.32,
+    "lat": -15.72
+  },
+  "cyclone_exposure": 0.3,
+  "rain_exposure": 0.4,
+  "fog_exposure": 0.05,
+  "notes": "Côte nord-ouest. Inondations signalées dans la région (GRMA).",
+  "sources": [
+    "GRMA 2026 (climat et risques)",
+    "GIZ 2021 (profil climatique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

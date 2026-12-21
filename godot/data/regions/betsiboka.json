@@ -1,0 +1,18 @@
+{
+  "id": "betsiboka",
+  "name": "Betsiboka",
+  "chef_lieu": "Maevatanana",
+  "coords": {
+    "lon": 46.94,
+    "lat": -16.95
+  },
+  "cyclone_exposure": 0.1,
+  "rain_exposure": 0.5,
+  "fog_exposure": 0.1,
+  "notes": "Vallée de la Betsiboka sur la RN4. Inondations en saison des pluies (GRMA).",
+  "sources": [
+    "GRMA 2026 (climat et risques)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

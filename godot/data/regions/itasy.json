@@ -1,0 +1,18 @@
+{
+  "id": "itasy",
+  "name": "Itasy",
+  "chef_lieu": "Miarinarivo",
+  "coords": {
+    "lon": 46.97,
+    "lat": -18.95
+  },
+  "cyclone_exposure": 0.05,
+  "rain_exposure": 0.5,
+  "fog_exposure": 0.4,
+  "notes": "Plateau central, axe RN1 vers Antananarivo.",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

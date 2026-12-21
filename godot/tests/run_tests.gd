@@ -5,9 +5,13 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	test_regions()
+	test_security()
 	test_catalogue()
 	test_progression()
 	test_weather()
+	test_seasons()
+	test_cyclone_wait()
 	test_vehicles()
 	test_bookings()
 	test_traffic()
@@ -26,11 +30,55 @@ func check(condition: bool, label: String) -> void:
 		print("FAIL  %s" % label)
 
 
-func make_sim(roll: float = 0.99, traffic: Array = [], fuel: float = 100.0, vehicle: Dictionary = {}) -> TaxiSimulation:
+func make_sim(roll: float = 0.99, traffic: Array = [], fuel: float = 100.0, vehicle: Dictionary = {}, month: int = 12) -> TaxiSimulation:
 	var chosen := vehicle
 	if chosen.is_empty():
 		chosen = {"id": "test", "name": "Véhicule test", "capacity": 18, "speed": 1.0, "fuel": 1.0}
-	return TaxiSimulation.new(GameData.circuits(), chosen, FakeRng.new(roll), traffic, fuel)
+	return TaxiSimulation.new(GameData.circuits(), chosen, FakeRng.new(roll), traffic, fuel, month)
+
+
+func test_regions() -> void:
+	var regions := Regions.all()
+	check(regions.size() == 24, "régions : 24 fichiers chargés")
+	var names: Array = []
+	for region in regions:
+		names.append(String(region["name"]))
+	var missing := 0
+	for circuit in GameData.circuits():
+		for city in circuit["cities"]:
+			if not names.has(String(city["region"])):
+				missing += 1
+	check(missing == 0, "régions : toutes les villes des circuits ont une région connue")
+	check(Regions.by_name("Analamanga").size() > 0, "régions : Analamanga trouvée par nom")
+	for region in regions:
+		var ok: bool = region.has("coords") and region.has("cyclone_exposure") and region.has("rain_exposure") and region.has("fog_exposure")
+		if not ok:
+			check(false, "régions : données complètes pour %s" % String(region["name"]))
+			return
+	check(true, "régions : données complètes pour les 24 régions")
+
+
+func test_seasons() -> void:
+	var rainy := make_sim(0.99, [], 100.0, {}, 1)
+	var dry := make_sim(0.99, [], 100.0, {}, 7)
+	var rainy_chances := rainy.departure_region_weather_chances(0)
+	var dry_chances := dry.departure_region_weather_chances(0)
+	check(float(rainy_chances["rain"]) > float(dry_chances["rain"]), "saison : plus de pluie en saison des pluies")
+	check(float(rainy_chances["cyclone"]) > 0.0, "saison : cyclone possible en janvier")
+	check(float(dry_chances["cyclone"]) == 0.0, "saison : pas de cyclone en juillet")
+
+
+func test_cyclone_wait() -> void:
+	var messages: Array = []
+	var sim := TaxiSimulation.new(GameData.circuits(), GameData.vehicles()[0], FakeRng.new(0.0), [], 100.0, 1)
+	sim.log_message.connect(func(message: String) -> void: messages.append(message))
+	sim.drive(170.0)
+	sim.arrive()
+	var waited := false
+	for message in messages:
+		if String(message).contains("Coupure de route par le cyclone"):
+			waited = true
+	check(waited, "cyclone : attente journalisée à l'arrivée dans un tronçon touché")
 
 
 func test_catalogue() -> void:
@@ -67,6 +115,8 @@ func test_weather() -> void:
 	rain.drive(50.0)
 	check(rain.fuel() < clear.fuel(), "météo : la pluie consomme davantage")
 	check(rain.journey_time() > clear.journey_time(), "météo : la pluie ralentit le trajet")
+	var cyclone := make_sim(0.0, [], 100.0, {}, 1)
+	check(String(cyclone.current_weather()["id"]) == "cyclone", "météo : cyclone quand le tirage est nul en janvier")
 
 
 func test_vehicles() -> void:
@@ -142,3 +192,33 @@ func test_full_journey() -> void:
 	check(not sim.is_game_over(), "trajet : pas de panne pendant le trajet complet")
 	check(completed[0] == 1, "trajet : notification de fin unique")
 	check(absf(sim.progress_fraction() - 1.0) < 0.0001, "trajet : progression à 100 %")
+
+
+func test_security() -> void:
+	var messages: Array = []
+	var quiet := make_sim(0.99, [], 100.0, {}, 1)
+	quiet.log_message.connect(func(message: String) -> void: messages.append(message))
+	quiet.drive(170.0)
+	quiet.arrive()
+	quiet.drive(100.0)
+	check(not quiet.is_game_over(), "sécurité : pas d'incident quand le tirage est haut")
+	var at_risk := TaxiSimulation.new(GameData.circuits(), GameData.vehicles()[0], FakeRng.new(0.0), [], 100.0, 1)
+	for _step in range(3):
+		at_risk.drive(1000.0)
+		at_risk.arrive()
+	var alerted := false
+	for message in messages:
+		if String(message).contains("Alerte sécurité"):
+			alerted = true
+	check(not alerted, "sécurité : aucun incident sur un tronçon sans alerte")
+	var journey := TaxiSimulation.new(GameData.circuits(), GameData.vehicles()[0], FakeRng.new(0.0), [], 100.0, 1)
+	var incidents: Array = [0]
+	journey.log_message.connect(func(message: String) -> void:
+		if message.contains("Alerte sécurité"):
+			incidents[0] += 1)
+	while not journey.is_journey_completed() and not journey.is_game_over():
+		journey.refuel(100.0)
+		journey.drive(1000.0)
+		journey.arrive()
+	check(incidents[0] >= 1, "sécurité : au moins un incident sur le tronçon RN7 signalé")
+	check(journey.is_journey_completed(), "sécurité : le trajet reste achevable après incident")

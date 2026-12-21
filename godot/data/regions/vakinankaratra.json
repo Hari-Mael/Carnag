@@ -1,0 +1,19 @@
+{
+  "id": "vakinankaratra",
+  "name": "Vakinankaratra",
+  "chef_lieu": "Antsirabe",
+  "coords": {
+    "lon": 47.03,
+    "lat": -19.87
+  },
+  "cyclone_exposure": 0.05,
+  "rain_exposure": 0.6,
+  "fog_exposure": 0.6,
+  "notes": "Hautes terres, Ambatolampy à Antsirabe. Nids-de-poule en série sur la RN7 (presse 2026). Brouillard fréquent le matin.",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "L'Express 2026 (RN7)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

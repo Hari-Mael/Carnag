@@ -1,0 +1,19 @@
+{
+  "id": "atsimo-atsinanana",
+  "name": "Atsimo-Atsinanana",
+  "chef_lieu": "Farafangana",
+  "coords": {
+    "lon": 47.98,
+    "lat": -22.8
+  },
+  "cyclone_exposure": 0.6,
+  "rain_exposure": 0.8,
+  "fog_exposure": 0.05,
+  "notes": "Côte sud-est humide (1 500 à 3 700 mm par an selon la zone). Cultures de girofle et de café.",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

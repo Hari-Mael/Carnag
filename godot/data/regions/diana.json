@@ -1,0 +1,19 @@
+{
+  "id": "diana",
+  "name": "Diana",
+  "chef_lieu": "Antsiranana",
+  "coords": {
+    "lon": 49.29,
+    "lat": -12.28
+  },
+  "cyclone_exposure": 0.5,
+  "rain_exposure": 0.6,
+  "fog_exposure": 0.1,
+  "notes": "Extrême nord. Pluies plus faibles jusqu'en décembre (Tongasoa) ; exposition aux cyclones du nord.",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "Tongasoa 2026 (pluviométrie)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

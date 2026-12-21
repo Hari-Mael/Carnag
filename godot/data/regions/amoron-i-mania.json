@@ -1,0 +1,19 @@
+{
+  "id": "amoron-i-mania",
+  "name": "Amoron'i Mania",
+  "chef_lieu": "Ambositra",
+  "coords": {
+    "lon": 47.24,
+    "lat": -20.53
+  },
+  "cyclone_exposure": 0.05,
+  "rain_exposure": 0.6,
+  "fog_exposure": 0.6,
+  "notes": "Hautes terres et artisanat du bois. Tronçon Ambositra-Fianarantsoa dégradé (presse régionale, 2024).",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "GIZ 2021 (profil climatique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

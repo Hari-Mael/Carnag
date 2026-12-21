@@ -1,0 +1,19 @@
+{
+  "id": "sofia",
+  "name": "Sofia",
+  "chef_lieu": "Antsohihy",
+  "coords": {
+    "lon": 47.64,
+    "lat": -14.88
+  },
+  "cyclone_exposure": 0.6,
+  "rain_exposure": 0.6,
+  "fog_exposure": 0.1,
+  "notes": "Nord-ouest. Parmi les cinq régions les plus frappées entre 2000 et 2023 (ACAPS). Inondations signalées (GRMA).",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "GRMA 2026 (climat et risques)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

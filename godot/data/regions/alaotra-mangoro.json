@@ -1,0 +1,18 @@
+{
+  "id": "alaotra-mangoro",
+  "name": "Alaotra-Mangoro",
+  "chef_lieu": "Ambatondrazaka",
+  "coords": {
+    "lon": 48.52,
+    "lat": -17.83
+  },
+  "cyclone_exposure": 0.25,
+  "rain_exposure": 0.7,
+  "fog_exposure": 0.2,
+  "notes": "Plaine du lac Alaotra et rizières. Inondations signalées en saison des pluies (GRMA). RN2 entre Moramanga et Ambatondrazaka.",
+  "sources": [
+    "GRMA 2026 (climat et risques)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

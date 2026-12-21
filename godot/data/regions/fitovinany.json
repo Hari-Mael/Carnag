@@ -1,0 +1,20 @@
+{
+  "id": "fitovinany",
+  "name": "Fitovinany",
+  "chef_lieu": "Manakara",
+  "coords": {
+    "lon": 48.01,
+    "lat": -22.14
+  },
+  "cyclone_exposure": 0.8,
+  "rain_exposure": 0.9,
+  "fog_exposure": 0.05,
+  "notes": "Côte sud-est, séparée du Vatovavy depuis 2021 (loi 2021-010). Cyclone Alvaro parmi les plus touchées (ECHO).",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "ECHO / ACAPS (cyclone Alvaro, janvier 2024)",
+    "Loi 2021-010 (citée par Wikipédia)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

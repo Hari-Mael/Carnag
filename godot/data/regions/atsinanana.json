@@ -1,0 +1,19 @@
+{
+  "id": "atsinanana",
+  "name": "Atsinanana",
+  "chef_lieu": "Toamasina",
+  "coords": {
+    "lon": 49.39,
+    "lat": -18.15
+  },
+  "cyclone_exposure": 0.9,
+  "rain_exposure": 0.9,
+  "fog_exposure": 0.05,
+  "notes": "Port de Toamasina et RN2. Région parmi les cinq les plus frappées entre 2000 et 2023 (ACAPS).",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "atsimo-andrefana",
+  "name": "Atsimo-Andrefana",
+  "chef_lieu": "Toliara",
+  "coords": {
+    "lon": 43.66,
+    "lat": -23.35
+  },
+  "cyclone_exposure": 0.2,
+  "rain_exposure": 0.1,
+  "fog_exposure": 0.1,
+  "notes": "Sud-ouest aride, environ 400 mm par an (Banque mondiale). Cyclone Alvaro (2024) parmi les régions les plus touchées.",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "ECHO / ACAPS (cyclone Alvaro, janvier 2024)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

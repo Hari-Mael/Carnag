@@ -1,0 +1,19 @@
+{
+  "id": "haute-matsiatra",
+  "name": "Haute Matsiatra",
+  "chef_lieu": "Fianarantsoa",
+  "coords": {
+    "lon": 47.08,
+    "lat": -21.45
+  },
+  "cyclone_exposure": 0.1,
+  "rain_exposure": 0.6,
+  "fog_exposure": 0.5,
+  "notes": "Hautes terres du sud. Cyclone Alvaro (2024) a touché la région (ECHO).",
+  "sources": [
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "ECHO / ACAPS (cyclone Alvaro, janvier 2024)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

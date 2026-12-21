@@ -1,0 +1,19 @@
+{
+  "id": "menabe",
+  "name": "Menabe",
+  "chef_lieu": "Morondava",
+  "coords": {
+    "lon": 44.28,
+    "lat": -20.28
+  },
+  "cyclone_exposure": 0.6,
+  "rain_exposure": 0.3,
+  "fog_exposure": 0.05,
+  "notes": "Côte ouest, région de l'avenue des baobabs. Parmi les cinq régions les plus frappées entre 2000 et 2023 (ACAPS). Presque pas de pluie de mai à octobre.",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "Tongasoa 2026 (pluviométrie)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

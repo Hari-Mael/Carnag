@@ -1,0 +1,19 @@
+{
+  "id": "ambatosoa",
+  "name": "Ambatosoa",
+  "chef_lieu": "Maroantsetra",
+  "coords": {
+    "lon": 49.61,
+    "lat": -15.43
+  },
+  "cyclone_exposure": 0.9,
+  "rain_exposure": 1.0,
+  "fog_exposure": 0.05,
+  "notes": "Région créée en 2023 à partir de l'Analanjirofo (districts de Mananara Nord et Maroantsetra). Côte nord-est très exposée.",
+  "sources": [
+    "Loi 2023-012 (citée par Wikipédia)",
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

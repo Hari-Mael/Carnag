@@ -22,19 +22,31 @@ var _under_repair: bool = false
 var _repair_remaining: float = 0.0
 var _game_over: bool = false
 var _has_departed: bool = false
+var _month: int = 12
+var _segment_incident_done: bool = false
 
 
-func _init(circuits: Array, vehicle: Dictionary, rng, road_traffic: Array = [], initial_fuel: float = GameData.GAUGE_MAX) -> void:
+func _init(circuits: Array, vehicle: Dictionary, rng, road_traffic: Array = [], initial_fuel: float = GameData.GAUGE_MAX, month: int = 12) -> void:
 	_circuits = circuits
 	_vehicle = vehicle
 	_rng = rng
 	_road_traffic = road_traffic
+	_month = month
 	select_circuit(String(circuits[0]["id"]))
 	_fuel = initial_fuel
 
 
 func circuits() -> Array:
 	return _circuits
+
+
+func month() -> int:
+	return _month
+
+
+func departure_region_weather_chances(step: int) -> Dictionary:
+	var region: Dictionary = Regions.by_name(String(cities()[step]["region"]))
+	return _weather_chances(region)
 
 
 func active_circuit_id() -> String:
@@ -137,8 +149,9 @@ func select_circuit(circuit_id: String) -> bool:
 		return false
 	_circuit = found
 	_segment_weather = []
-	for _segment in range(cities().size() - 1):
-		_segment_weather.append(_draw_weather())
+	for step in range(cities().size() - 1):
+		var region: Dictionary = Regions.by_name(String(cities()[step]["region"]))
+		_segment_weather.append(_draw_weather(region))
 	_current_step = 0
 	_segment_progress_km = 0.0
 	_money = GameData.STARTING_ARIARY
@@ -149,9 +162,11 @@ func select_circuit(circuit_id: String) -> bool:
 	_repair_remaining = 0.0
 	_game_over = false
 	_has_departed = false
+	_segment_incident_done = false
 	_reservations.clear()
 	log_message.emit("Circuit : %s | Départ : %s | Arrivée : %s" % [String(_circuit["name"]), String(_circuit["departure"]), String(_circuit["arrival"])])
 	log_message.emit("Météo du tronçon 1 : %s." % String(current_weather()["label"]))
+	_log_segment_advisory()
 	log_status()
 	return true
 
@@ -197,6 +212,9 @@ func drive(distance_km: float) -> void:
 	if km_driven <= 0.0:
 		return
 	_has_departed = true
+	if _segment_alert() and not _segment_incident_done and _rng.randf() < GameData.SECURITY_INCIDENT_PER_KM * km_driven:
+		_segment_incident_done = true
+		_security_incident()
 	var c := cities()
 	var condition: Dictionary = GameData.road_condition(String(c[_current_step]["condition"]))
 	var weather := current_weather()
@@ -270,9 +288,15 @@ func arrive() -> bool:
 		_take_meal_break()
 	if bool(arrived["overnight"]):
 		_take_overnight_stop()
+	if not is_journey_completed() and String(_segment_weather[_current_step]) == "cyclone":
+		var wait: float = _rng.randf_range(GameData.CYCLONE_WAIT_MIN_HOURS, GameData.CYCLONE_WAIT_MAX_HOURS)
+		_journey_time += wait
+		log_message.emit("Coupure de route par le cyclone : attente de %.1f h." % wait)
 	log_message.emit("Tonga tao amin'ny %s (%s). Fotoana rehetra : %.1f h." % [String(arrived["name"]), String(arrived["region"]), _journey_time])
+	_segment_incident_done = false
 	if not is_journey_completed():
 		log_message.emit("Météo du tronçon %d : %s." % [_current_step + 1, String(current_weather()["label"])])
+		_log_segment_advisory()
 	log_status()
 	if is_journey_completed():
 		journey_completed.emit()
@@ -295,11 +319,30 @@ func log_status() -> void:
 	log_message.emit("Ariary : %d | Solika : %.1f %% | Fiara : %.1f %% | Mpandeha : %d/%d" % [_money, _fuel, _health, _reservations.size(), capacity()])
 
 
-func _draw_weather() -> String:
+func _weather_chances(region: Dictionary) -> Dictionary:
+	var rainy := GameData.is_rainy_season(_month)
+	var cyclone_exposure: float = float(region.get("cyclone_exposure", 0.0))
+	var rain_exposure: float = float(region.get("rain_exposure", 0.0))
+	var fog_exposure: float = float(region.get("fog_exposure", 0.0))
+	var cyclone: float = 0.0
+	if rainy and GameData.is_cyclone_peak(_month):
+		cyclone = cyclone_exposure * GameData.CYCLONE_PEAK_CHANCE
+	var rain: float = rain_exposure * (GameData.RAINY_SEASON_RAIN_CHANCE if rainy else GameData.DRY_SEASON_RAIN_CHANCE)
+	var fog: float = fog_exposure * (GameData.RAINY_SEASON_FOG_CHANCE if rainy else GameData.DRY_SEASON_FOG_CHANCE)
+	return {"cyclone": cyclone, "rain": rain, "fog": fog}
+
+
+func _draw_weather(region: Dictionary) -> String:
+	var chances := _weather_chances(region)
 	var roll: float = _rng.randf()
-	if roll < GameData.RAIN_PROBABILITY:
+	var cyclone_limit: float = float(chances["cyclone"])
+	var rain_limit: float = cyclone_limit + float(chances["rain"])
+	var fog_limit: float = rain_limit + float(chances["fog"])
+	if roll < cyclone_limit:
+		return "cyclone"
+	if roll < rain_limit:
 		return "rain"
-	if roll < GameData.RAIN_PROBABILITY + GameData.FOG_PROBABILITY:
+	if roll < fog_limit:
 		return "fog"
 	return "clear"
 
@@ -350,3 +393,28 @@ func _segment_average_speed() -> float:
 
 func _effective_speed() -> float:
 	return _segment_average_speed() * float(_vehicle["speed"]) * float(current_weather()["speed"])
+
+
+func _segment_alert() -> bool:
+	if is_journey_completed():
+		return false
+	return bool(cities()[_current_step].get("alert", false))
+
+
+func _log_segment_advisory() -> void:
+	if _segment_alert():
+		log_message.emit("Tronçon à vigilance renforcée : rouler de jour, en convoi si possible, et éviter les arrêts isolés.")
+
+
+func _security_incident() -> void:
+	var escorted := _money >= GameData.SECURITY_ESCORT_FEE
+	var wait: float = 0.0
+	if escorted:
+		_money -= GameData.SECURITY_ESCORT_FEE
+		wait = _rng.randf_range(GameData.SECURITY_WAIT_ESCORTED_MIN_HOURS, GameData.SECURITY_WAIT_ESCORTED_MAX_HOURS)
+	else:
+		wait = _rng.randf_range(GameData.SECURITY_WAIT_UNESCORTED_MIN_HOURS, GameData.SECURITY_WAIT_UNESCORTED_MAX_HOURS)
+	_journey_time += wait
+	var outcome := "Escorte payée (%d Ar)." % GameData.SECURITY_ESCORT_FEE if escorted else "Pas d'escorte disponible."
+	log_message.emit("Alerte sécurité : signalement de vol sur ce tronçon. %s Attente de %.1f h avant de repartir en convoi." % [outcome, wait])
+

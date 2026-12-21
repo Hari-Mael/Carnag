@@ -1,0 +1,19 @@
+{
+  "id": "melaky",
+  "name": "Melaky",
+  "chef_lieu": "Maintirano",
+  "coords": {
+    "lon": 44.05,
+    "lat": -18.07
+  },
+  "cyclone_exposure": 0.35,
+  "rain_exposure": 0.3,
+  "fog_exposure": 0.05,
+  "notes": "Côte ouest. Pluies courtes, mais cyclones possibles sur la côte (ACAPS).",
+  "sources": [
+    "ACAPS 2024 (fréquence des cyclones 2000-2023)",
+    "GIZ 2021 (profil climatique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "anosy",
+  "name": "Anosy",
+  "chef_lieu": "Tolagnaro",
+  "coords": {
+    "lon": 47.0,
+    "lat": -25.03
+  },
+  "cyclone_exposure": 0.2,
+  "rain_exposure": 0.2,
+  "fog_exposure": 0.05,
+  "notes": "Extrême sud-est, climat semi-aride à l'ouest. Accès par RN13 difficile ; voie aérienne souvent recommandée.",
+  "sources": [
+    "GIZ 2021 (profil climatique)",
+    "Banque mondiale CCDR 2024 (pluviométrie par zone agroécologique)",
+    "OCHA COD-AB 2026 (24 régions)"
+  ],
+  "statut": "à valider"
+}
