@@ -62,7 +62,6 @@ func _set_fog(density: float, color: Color) -> void:
 	_environment.fog_enabled = density > 0.0
 	_environment.fog_density = density
 	_environment.fog_light_color = color
-	_environment.background_color = color.lerp(Color(0.55, 0.75, 0.95), 0.4)
 
 
 func _set_rain(amount: int, velocity_factor: float) -> void:
