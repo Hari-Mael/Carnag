@@ -13,13 +13,14 @@ const COCKPIT_OFFSET := Vector3(0.0, 1.9, 0.6)
 const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
 const DEFAULT_MONTH := 12
-const BUS_SIZE := Vector3(2.4, 2.8, 6.2)
+const BUS_SIZE := Vector3(2.5, 3.0, 7.0)
 const GROUND_COLOR := Color(0.42, 0.72, 0.34)
 const BUS_RED := Color(0.86, 0.12, 0.12)
 const BUS_WHITE := Color(0.96, 0.96, 0.96)
 
 var _sim: TaxiSimulation
 var _rng := RandomNumberGenerator.new()
+var _world: Node3D
 var _bus: CharacterBody3D
 var _interior: BusInterior
 var _camera: Camera3D
@@ -37,6 +38,9 @@ var _labels := {}
 var _journal: Label
 var _log_lines: Array = []
 var _vehicle_picker: OptionButton
+var _circuit_picker: OptionButton
+var _station_picker: OptionButton
+var _station_sign: Label3D
 var _booking: BookingPanel
 var _map: RouteMap
 var _map_layer: Control
@@ -51,12 +55,15 @@ func _ready() -> void:
 	_sim.log_message.connect(_on_log_message)
 	_sim.game_over.connect(_on_game_over)
 	_sim.journey_completed.connect(_on_journey_completed)
-	var cities: Array = _sim.cities()
-	_total_km = float(cities[cities.size() - 1]["km"])
+	_total_km = _compute_total_km()
+	_build_environment()
+	_world = Node3D.new()
+	add_child(_world)
 	_build_world()
 	_build_bus()
 	_build_camera()
 	_build_hud()
+	_refresh_stations()
 	_sync_visuals()
 
 
@@ -101,7 +108,12 @@ func _process(_delta: float) -> void:
 	_steering_hud.visible = not _cockpit_view
 
 
-func _build_world() -> void:
+func _compute_total_km() -> float:
+	var cities: Array = _sim.cities()
+	return float(cities[cities.size() - 1]["km"])
+
+
+func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
 	sun.light_energy = 1.1
@@ -129,10 +141,12 @@ func _build_world() -> void:
 	add_child(_weather_fx)
 	_weather_fx.setup(_environment)
 
+
+func _build_world() -> void:
 	var road_length := _total_km * KM_TO_WORLD
 	_add_solid_box(Vector3(500.0, 1.0, road_length + 260.0), Vector3(0.0, -0.5, -road_length * 0.5), GROUND_COLOR)
 	var road := RoadBuilder.new()
-	add_child(road)
+	_world.add_child(road)
 	road.build(road_length)
 
 	var cities: Array = _sim.cities()
@@ -142,8 +156,10 @@ func _build_world() -> void:
 		var z := -float(city["km"]) * KM_TO_WORLD
 		var important := index == 0 or index == last_index or bool(city["overnight"])
 		var builder := CityBuilder.new()
-		add_child(builder)
+		_world.add_child(builder)
 		builder.build_city(String(city["name"]), z, important)
+		if index == 0:
+			_station_sign = builder.build_station_sign(z + 2.0, _selected_station_name())
 		var label := Label3D.new()
 		label.text = "%s · %s" % [String(city["name"]), String(city["region"])]
 		label.pixel_size = 0.02
@@ -151,11 +167,16 @@ func _build_world() -> void:
 		label.outline_size = 12
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.position = Vector3(ROAD_HALF_WIDTH + 6.0, 9.0, z)
-		add_child(label)
+		_world.add_child(label)
 
 	var traffic := Traffic.new()
-	add_child(traffic)
+	_world.add_child(traffic)
 	traffic.build(road_length)
+
+
+func _clear_world() -> void:
+	for child in _world.get_children():
+		child.queue_free()
 
 
 func _build_bus() -> void:
@@ -166,49 +187,11 @@ func _build_bus() -> void:
 	collision.shape = shape
 	collision.position = Vector3(0.0, BUS_SIZE.y * 0.5, 0.0)
 	_bus.add_child(collision)
-
-	var body_height := BUS_SIZE.y
-	_add_bus_part(Vector3(BUS_SIZE.x, 0.35, BUS_SIZE.z), Vector3(0.0, 0.25, 0.0), Color(0.2, 0.2, 0.22))
-	_add_bus_part(Vector3(BUS_SIZE.x, 0.25, BUS_SIZE.z), Vector3(0.0, body_height, 0.0), BUS_RED)
-	_add_bus_part(Vector3(BUS_SIZE.x, 0.3, BUS_SIZE.z), Vector3(0.0, body_height + 0.12, 0.0), BUS_WHITE)
-	_add_bus_part(Vector3(0.12, body_height - 0.6, BUS_SIZE.z), Vector3(BUS_SIZE.x * 0.5, body_height * 0.5 + 0.2, 0.0), BUS_RED)
-	_add_bus_part(Vector3(0.12, body_height - 0.6, BUS_SIZE.z), Vector3(-BUS_SIZE.x * 0.5, body_height * 0.5 + 0.2, 0.0), BUS_RED)
-	_add_bus_part(Vector3(BUS_SIZE.x - 0.2, body_height - 0.6, 0.12), Vector3(0.0, body_height * 0.5 + 0.2, -BUS_SIZE.z * 0.5), BUS_RED)
-	_add_bus_part(Vector3(BUS_SIZE.x - 0.2, body_height - 0.6, 0.12), Vector3(0.0, body_height * 0.5 + 0.2, BUS_SIZE.z * 0.5), BUS_RED)
-	for side in [-1.0, 1.0]:
-		_add_bus_part(Vector3(0.06, 1.0, BUS_SIZE.z - 1.0), Vector3(side * (BUS_SIZE.x * 0.5 + 0.02), 1.7, 0.0), Color(0.16, 0.22, 0.28))
-		_add_bus_part(Vector3(0.06, 1.0, BUS_SIZE.z - 1.0), Vector3(side * (BUS_SIZE.x * 0.5 + 0.02), 3.3, 0.0), Color(0.16, 0.22, 0.28))
-		_add_bus_part(Vector3(0.07, 0.18, BUS_SIZE.z + 0.1), Vector3(side * (BUS_SIZE.x * 0.5 + 0.03), 2.6, 0.0), BUS_WHITE)
-	_add_bus_part(Vector3(BUS_SIZE.x - 0.3, 0.5, 0.08), Vector3(0.0, 1.2, -BUS_SIZE.z * 0.5 - 0.02), Color(0.14, 0.18, 0.22))
-	for side in [-1.0, 1.0]:
-		_add_bus_part(Vector3(0.3, 0.25, 0.1), Vector3(side * 0.8, 0.9, -BUS_SIZE.z * 0.5 - 0.06), Color(1.0, 0.95, 0.6))
-	for x in [-1.0, 1.0]:
-		for z in [-2.0, 2.0]:
-			var wheel := MeshInstance3D.new()
-			var cylinder := CylinderMesh.new()
-			cylinder.top_radius = 0.5
-			cylinder.bottom_radius = 0.5
-			cylinder.height = 0.35
-			wheel.mesh = cylinder
-			wheel.material_override = _material(Color(0.07, 0.07, 0.07))
-			wheel.position = Vector3(x * (BUS_SIZE.x * 0.5 - 0.1), 0.5, z)
-			wheel.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-			_bus.add_child(wheel)
-
+	VehicleBuilder.build_bus(_bus, BUS_SIZE, BUS_RED, BUS_WHITE)
 	_interior = BusInterior.new()
 	_bus.add_child(_interior)
 	_interior.build(_sim.capacity())
 	add_child(_bus)
-
-
-func _add_bus_part(size: Vector3, pos: Vector3, color: Color) -> void:
-	var mesh_instance := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(color)
-	mesh_instance.position = pos
-	_bus.add_child(mesh_instance)
 
 
 func _build_camera() -> void:
@@ -225,6 +208,19 @@ func _build_hud() -> void:
 	var panel := VBoxContainer.new()
 	panel.position = Vector2(16.0, 16.0)
 	layer.add_child(panel)
+	_circuit_picker = OptionButton.new()
+	for circuit in GameData.circuits():
+		_circuit_picker.add_item(String(circuit["name"]))
+	_circuit_picker.item_selected.connect(_on_circuit_selected)
+	panel.add_child(_circuit_picker)
+	_station_picker = OptionButton.new()
+	_station_picker.item_selected.connect(_on_station_selected)
+	panel.add_child(_station_picker)
+	_vehicle_picker = OptionButton.new()
+	for vehicle in GameData.vehicles():
+		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
+	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
+	panel.add_child(_vehicle_picker)
 	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month"]:
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 16)
@@ -233,14 +229,8 @@ func _build_hud() -> void:
 		panel.add_child(label)
 		_labels[key] = label
 
-	_vehicle_picker = OptionButton.new()
-	for vehicle in GameData.vehicles():
-		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
-	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
-	panel.add_child(_vehicle_picker)
-
 	_journal = Label.new()
-	_journal.position = Vector2(16.0, 330.0)
+	_journal.position = Vector2(16.0, 380.0)
 	_journal.add_theme_font_size_override("font_size", 14)
 	_journal.add_theme_color_override("font_outline_color", Color.BLACK)
 	_journal.add_theme_constant_override("outline_size", 4)
@@ -277,7 +267,7 @@ func _build_hud() -> void:
 	_booking = BookingPanel.new()
 	_booking.setup(_sim)
 	_booking.visible = false
-	_booking.position = Vector2(16.0, 480.0)
+	_booking.position = Vector2(16.0, 500.0)
 	layer.add_child(_booking)
 
 	_map_layer = Control.new()
@@ -300,6 +290,58 @@ func _build_hud() -> void:
 	_add_button(actions, "Vue", func() -> void: _cockpit_view = not _cockpit_view)
 	_add_button(actions, "Réserver", func() -> void: _booking.visible = not _booking.visible)
 	_add_button(actions, "Carte", func() -> void: _toggle_map())
+
+
+func _can_change_route() -> bool:
+	return _sim.current_step() == 0 and _sim.reservations().is_empty() and _speed_kmh == 0.0 and _sim.progress_fraction() == 0.0
+
+
+func _on_circuit_selected(index: int) -> void:
+	var circuits: Array = GameData.circuits()
+	if not _can_change_route():
+		_circuit_picker.select(_circuit_index_of(_sim.active_circuit_id()))
+		return
+	_sim.select_circuit(String(circuits[index]["id"]))
+	_total_km = _compute_total_km()
+	_clear_world()
+	_build_world()
+	_bus.position = Vector3.ZERO
+	_speed_kmh = 0.0
+	_refresh_stations()
+	_booking.refresh()
+
+
+func _circuit_index_of(circuit_id: String) -> int:
+	var circuits: Array = GameData.circuits()
+	for index in range(circuits.size()):
+		if String(circuits[index]["id"]) == circuit_id:
+			return index
+	return 0
+
+
+func _refresh_stations() -> void:
+	_station_picker.clear()
+	for station in Stations.for_circuit(_sim.active_circuit_id()):
+		_station_picker.add_item(String(station["name"]))
+	if _station_picker.item_count > 0:
+		_station_picker.select(0)
+	if _station_sign != null:
+		_station_sign.text = _selected_station_name()
+
+
+func _selected_station_name() -> String:
+	if _station_picker == null or _station_picker.item_count == 0:
+		return ""
+	return _station_picker.get_item_text(_station_picker.selected)
+
+
+func _on_station_selected(_index: int) -> void:
+	if not _can_change_route():
+		_refresh_stations()
+		return
+	if _station_sign != null:
+		_station_sign.text = _selected_station_name()
+	_on_log_message("Départ choisi : %s." % _selected_station_name())
 
 
 func _add_button(parent: Control, text: String, action: Callable) -> void:
@@ -406,7 +448,7 @@ func _add_solid_box(size: Vector3, pos: Vector3, color: Color) -> void:
 	shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	add_child(body)
+	_world.add_child(body)
 
 
 func _material(color: Color) -> StandardMaterial3D:
