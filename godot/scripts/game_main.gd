@@ -13,10 +13,7 @@ const COCKPIT_OFFSET := Vector3(0.0, 1.9, 0.6)
 const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
 const DEFAULT_MONTH := 12
-const BUS_SIZE := Vector3(2.5, 3.0, 7.0)
 const GROUND_COLOR := Color(0.42, 0.72, 0.34)
-const BUS_RED := Color(0.86, 0.12, 0.12)
-const BUS_WHITE := Color(0.96, 0.96, 0.96)
 
 var _sim: TaxiSimulation
 var _rng := RandomNumberGenerator.new()
@@ -40,6 +37,7 @@ var _log_lines: Array = []
 var _vehicle_picker: OptionButton
 var _circuit_picker: OptionButton
 var _station_picker: OptionButton
+var _station_ids: Array = []
 var _station_sign: Label3D
 var _booking: BookingPanel
 var _map: RouteMap
@@ -181,17 +179,28 @@ func _clear_world() -> void:
 
 func _build_bus() -> void:
 	_bus = CharacterBody3D.new()
+	add_child(_bus)
+	_build_bus_parts()
+
+
+func _build_bus_parts() -> void:
+	var size := VehicleBuilder.build(_bus, String(_sim.vehicle()["id"]))
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = BUS_SIZE
+	shape.size = Vector3(size.x, size.y, size.z)
 	collision.shape = shape
-	collision.position = Vector3(0.0, BUS_SIZE.y * 0.5, 0.0)
+	collision.position = Vector3(0.0, size.y * 0.5, 0.0)
 	_bus.add_child(collision)
-	VehicleBuilder.build_bus(_bus, BUS_SIZE, BUS_RED, BUS_WHITE)
 	_interior = BusInterior.new()
 	_bus.add_child(_interior)
 	_interior.build(_sim.capacity())
-	add_child(_bus)
+
+
+func _rebuild_bus() -> void:
+	for child in _bus.get_children():
+		_bus.remove_child(child)
+		child.free()
+	_build_bus_parts()
 
 
 func _build_camera() -> void:
@@ -321,9 +330,11 @@ func _circuit_index_of(circuit_id: String) -> int:
 
 func _refresh_stations() -> void:
 	_station_picker.clear()
+	_station_ids.clear()
 	for station in Stations.for_circuit(_sim.active_circuit_id()):
 		_station_picker.add_item(String(station["name"]))
-	if _station_picker.item_count > 0:
+		_station_ids.append(String(station["id"]))
+	if _station_ids.size() > 0:
 		_station_picker.select(0)
 	if _station_sign != null:
 		_station_sign.text = _selected_station_name()
@@ -335,13 +346,13 @@ func _selected_station_name() -> String:
 	return _station_picker.get_item_text(_station_picker.selected)
 
 
-func _on_station_selected(_index: int) -> void:
+func _on_station_selected(index: int) -> void:
 	if not _can_change_route():
 		_refresh_stations()
 		return
 	if _station_sign != null:
 		_station_sign.text = _selected_station_name()
-	_on_log_message("Départ choisi : %s." % _selected_station_name())
+	_sim.log_message.emit("Départ choisi : %s." % _selected_station_name())
 
 
 func _add_button(parent: Control, text: String, action: Callable) -> void:
@@ -371,8 +382,7 @@ func _on_vehicle_selected(index: int) -> void:
 	var vehicles: Array = GameData.vehicles()
 	if _sim.select_vehicle(vehicles[index]):
 		_vehicle_speed_factor = float(vehicles[index]["speed"])
-		_interior.build(_sim.capacity())
-		_interior.update_passengers(_sim.reservations().size())
+		_rebuild_bus()
 	else:
 		_vehicle_picker.select(_vehicle_index_of(_sim.vehicle()))
 
