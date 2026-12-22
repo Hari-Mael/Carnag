@@ -2,6 +2,8 @@ class_name RouteMap
 extends Control
 
 const DATA_PATH := "res://data/madagascar_adm1.geojson"
+const NAME_ALIASES := {"Matsiatra Ambony": "Haute Matsiatra"}
+const SPLIT_REGIONS := {"Vatovavy-Fitovinany": ["Vatovavy", "Fitovinany"]}
 const LON_MIN := 43.0
 const LON_MAX := 51.0
 const LAT_MIN := -26.0
@@ -138,5 +140,9 @@ func _load_polygons() -> Array:
 		var rings: Array = []
 		for polygon in polygons:
 			rings.append(polygon[0])
-		result.append({"name": region_name, "rings": rings})
+		if SPLIT_REGIONS.has(region_name):
+			for part in SPLIT_REGIONS[region_name]:
+				result.append({"name": part, "rings": rings})
+		else:
+			result.append({"name": NAME_ALIASES.get(region_name, region_name), "rings": rings})
 	return result
