@@ -37,6 +37,7 @@ static func vehicles() -> Array:
 		{"id": "mazda-tct", "name": "Mazda TCT", "capacity": 15, "speed": 1.0, "fuel": 0.95},
 		{"id": "hyundai-county", "name": "Hyundai County", "capacity": 18, "speed": 0.9, "fuel": 1.2},
 		{"id": "renault-master", "name": "Renault Master", "capacity": 9, "speed": 1.05, "fuel": 0.9},
+		{"id": "mazda-bt50", "name": "Mazda BT-50 4x4", "capacity": 5, "speed": 1.0, "fuel": 1.15},
 	]
 
 
