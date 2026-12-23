@@ -15,9 +15,9 @@ const WHITE_TRIM := Color(0.96, 0.96, 0.96)
 
 const SPECS := {
 	"mercedes-sprinter": {
-		"length": 6.6, "height": 2.9, "width": 2.3, "slope": 0.12, "axles": 1,
-		"base": Color(0.93, 0.93, 0.95), "accent": Color(0.1, 0.38, 0.82),
-		"window_top": 2.45, "window_bottom": 1.55,
+		"length": 6.0, "height": 2.95, "width": 2.2, "slope": 0.04, "axles": 1,
+		"base": Color(0.95, 0.95, 0.96), "accent": Color(0.2, 0.2, 0.22),
+		"window_top": 2.45, "window_bottom": 1.25, "roof_rack": true,
 	},
 	"mazda-tct": {
 		"length": 7.2, "height": 3.0, "width": 2.4, "slope": 0.22, "axles": 1,
@@ -28,6 +28,11 @@ const SPECS := {
 		"length": 8.4, "height": 3.3, "width": 2.55, "slope": 0.38, "axles": 2,
 		"base": Color(0.42, 0.85, 0.2), "accent": Color(0.05, 0.05, 0.06),
 		"window_top": 2.75, "window_bottom": 1.25,
+	},
+	"mazda-bt50": {
+		"style": "pickup", "length": 5.3, "height": 2.15, "width": 1.9, "slope": 0.0, "axles": 1,
+		"base": Color(0.78, 0.79, 0.83), "accent": Color(0.06, 0.06, 0.07),
+		"window_top": 1.8, "window_bottom": 1.2,
 	},
 	"renault-master": {
 		"length": 6.4, "height": 2.85, "width": 2.2, "slope": 0.1, "axles": 1,
@@ -42,10 +47,71 @@ static func build(root: Node3D, vehicle_id: String) -> Vector3:
 	var length: float = spec["length"]
 	var height: float = spec["height"]
 	var width: float = spec["width"]
-	_loft_body(root, spec)
+	if spec.get("style", "") == "pickup":
+		_build_pickup(root, spec)
+	else:
+		_loft_body(root, spec)
+		_add_lights_and_trim(root, spec)
 	_add_wheels(root, spec)
-	_add_lights_and_trim(root, spec)
+	if spec.get("roof_rack", false):
+		_add_roof_rack(root, spec)
 	return Vector3(width, height, length)
+
+
+static func _add_roof_rack(root: Node3D, spec: Dictionary) -> void:
+	var length: float = spec["length"]
+	var height: float = spec["height"]
+	var width: float = spec["width"]
+	var rack_y := height * 0.98 + 0.12
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(0.05, 0.06, length * 0.85), Vector3(side * width * 0.36, rack_y, 0.0), CHROME)
+	for z in [-length * 0.3, 0.0, length * 0.3]:
+		_box(root, Vector3(width * 0.7, 0.05, 0.05), Vector3(0.0, rack_y, z), CHROME)
+	_box(root, Vector3(width * 0.6, 0.05, 0.05), Vector3(0.0, rack_y + 0.08, -length * 0.42), CHROME)
+
+
+static func _build_pickup(root: Node3D, spec: Dictionary) -> void:
+	var length: float = spec["length"]
+	var width: float = spec["width"]
+	var base: Color = spec["base"]
+	var dark: Color = spec["accent"]
+	var front := -length * 0.5
+	var back := length * 0.5
+	var cab_front := front + 0.5
+	var cab_back := -0.35
+	var cab_mid := (cab_front + cab_back) * 0.5
+	var cab_len := cab_back - cab_front
+	var bed_front := cab_back
+	var bed_mid := (bed_front + back) * 0.5
+	var bed_len := back - bed_front
+
+	_box(root, Vector3(width - 0.1, 0.35, length), Vector3(0.0, 0.55, 0.0), dark)
+	_box(root, Vector3(width - 0.2, 0.22, cab_front - front + 0.2), Vector3(0.0, 0.95, (front + cab_front) * 0.5), base)
+	_box(root, Vector3(width, 0.95, cab_len), Vector3(0.0, 1.38, cab_mid), base)
+	_box(root, Vector3(width - 0.15, 0.08, cab_len - 0.2), Vector3(0.0, 1.87, cab_mid), base)
+	var windshield := _box(root, Vector3(width - 0.2, 0.75, 0.06), Vector3(0.0, 1.5, cab_front + 0.05), GLASS)
+	windshield.rotation_degrees = Vector3(-30.0, 0.0, 0.0)
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(0.05, 0.6, cab_len - 0.5), Vector3(side * (width * 0.5 + 0.01), 1.55, cab_mid), GLASS)
+		_box(root, Vector3(0.06, 0.45, 0.6), Vector3(side * (width * 0.5 + 0.02), 1.22, cab_mid + 0.1), dark)
+		_box(root, Vector3(0.12, 0.28, 1.1), Vector3(side * (width * 0.5 + 0.02), 0.95, -0.8), dark)
+		_box(root, Vector3(0.12, 0.28, 1.1), Vector3(side * (width * 0.5 + 0.02), 0.95, 1.75), dark)
+		_box(root, Vector3(0.34, 0.2, 0.06), Vector3(side * width * 0.36, 1.4, front - 0.02), HEADLIGHT)
+		_box(root, Vector3(0.3, 0.2, 0.06), Vector3(side * width * 0.36, 1.4, back + 0.02), TAIL_LIGHT)
+		_box(root, Vector3(0.1, 0.22, 0.1), Vector3(side * (width * 0.5 + 0.03), 1.3, cab_front + 0.4), CHROME)
+	_box(root, Vector3(width - 0.5, 0.5, 0.06), Vector3(0.0, 1.0, front - 0.02), dark)
+	_box(root, Vector3(width, 0.32, 0.2), Vector3(0.0, 0.6, front - 0.08), dark)
+	_box(root, Vector3(width - 0.1, 0.25, 0.22), Vector3(0.0, 0.6, back + 0.08), dark)
+	_box(root, Vector3(width - 0.2, 0.08, bed_len), Vector3(0.0, 0.95, bed_mid), dark)
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(0.08, 0.5, bed_len), Vector3(side * (width * 0.5 - 0.05), 1.2, bed_mid), base)
+	_box(root, Vector3(width - 0.2, 0.5, 0.08), Vector3(0.0, 1.2, back - 0.04), base)
+	for x in [-0.85, 0.85]:
+		for z in [bed_front + 0.15, back - 0.15]:
+			_cylinder(root, 0.035, 1.2, Vector3(x, 1.55, z), dark)
+	_box(root, Vector3(1.85, 0.05, 0.05), Vector3(0.0, 2.15, bed_front + 0.15), dark)
+	_box(root, Vector3(1.85, 0.05, 0.05), Vector3(0.0, 2.15, back - 0.15), dark)
+	_box(root, Vector3(1.7, 0.1, 0.1), Vector3(0.0, 2.2, back - 0.15), HEADLIGHT)
 
 
 static func _loft_body(root: Node3D, spec: Dictionary) -> void:
@@ -179,6 +245,7 @@ static func _add_lights_and_trim(root: Node3D, spec: Dictionary) -> void:
 	_box(root, Vector3(width * 0.8, 0.38, 0.05), Vector3(0.0, 1.0, -length * 0.5 - 0.02), SKIRT)
 	_box(root, Vector3(width * 0.7, 0.45, 0.2), Vector3(0.0, 0.6, length * 0.5 + 0.08), SKIRT)
 	_box(root, Vector3(width * 0.6, 0.35, 0.8), Vector3(0.0, top + 0.18, length * 0.25), CHROME)
+	_box(root, Vector3(width * 0.6, 0.25, 0.04), Vector3(0.0, 1.05, -length * 0.5 - 0.03), Color(0.12, 0.12, 0.14))
 	_box(root, Vector3(width * 0.7, 0.08, 0.7), Vector3(0.0, top + 0.02, -length * 0.5 + 0.9), WHITE_TRIM)
 
 
@@ -201,7 +268,7 @@ static func _cylinder(root: Node3D, radius: float, thickness: float, pos: Vector
 	root.add_child(mesh_instance)
 
 
-static func _box(root: Node3D, size: Vector3, pos: Vector3, color: Color) -> void:
+static func _box(root: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
 	var mesh_instance := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -209,6 +276,7 @@ static func _box(root: Node3D, size: Vector3, pos: Vector3, color: Color) -> voi
 	mesh_instance.material_override = _material(color)
 	mesh_instance.position = pos
 	root.add_child(mesh_instance)
+	return mesh_instance
 
 
 static func _material(color: Color) -> StandardMaterial3D:
