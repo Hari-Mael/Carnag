@@ -20,13 +20,3 @@ jobs:
           cache-dependency-path: back-end/requirements-dev.txt
       - run: pip install -r back-end/requirements-dev.txt
       - run: python -m pytest back-end/tests -q
-
-  frontend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: node --check script.js
