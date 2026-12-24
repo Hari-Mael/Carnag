@@ -1,0 +1,87 @@
+name: Dézipper les archives Carnag
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "*.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unpack-zip
+  cancel-in-progress: false
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dézipper et ranger les fichiers
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import pathlib
+          import shutil
+          import sys
+          import zipfile
+
+          repo = pathlib.Path(".").resolve()
+          REPO_FOLDERS = {"godot", "back-end", ".github", "scripts", "archives", "docs"}
+          stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+          backup_root = repo / ".carnag-backups" / stamp
+          processed = repo / "archives" / "processed"
+
+          archives = sorted(repo.glob("*.zip"))
+          if not archives:
+              print("Aucune archive .zip à la racine : rien à faire.")
+              sys.exit(0)
+
+          for archive in archives:
+              with zipfile.ZipFile(archive) as bundle:
+                  infos = [i for i in bundle.infolist() if not i.is_dir()]
+                  roots = {pathlib.PurePosixPath(i.filename).parts[0] for i in infos if pathlib.PurePosixPath(i.filename).parts}
+                  if len(roots) != 1:
+                      sys.exit(f"ERREUR {archive.name} : un seul dossier racine attendu, trouvé {sorted(roots)}")
+                  root = roots.pop()
+                  keep_root = root in REPO_FOLDERS
+                  written = set()
+                  for info in infos:
+                      path = pathlib.PurePosixPath(info.filename)
+                      if path.is_absolute() or ".." in path.parts:
+                          sys.exit(f"ERREUR chemin refusé dans {archive.name} : {info.filename}")
+                      if not keep_root and path.parts[0] != root:
+                          sys.exit(f"ERREUR chemin refusé dans {archive.name} : {info.filename}")
+                      relative = path if keep_root else pathlib.PurePosixPath(*path.parts[1:])
+                      if not relative.parts or relative.parts[0] == ".git":
+                          continue
+                      target = repo.joinpath(*relative.parts)
+                      content = bundle.read(info)
+                      if target.exists() and target.read_bytes() != content:
+                          backup = backup_root.joinpath(*relative.parts)
+                          backup.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copy2(target, backup)
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(content)
+                      written.add(str(relative))
+
+              processed.mkdir(parents=True, exist_ok=True)
+              shutil.move(str(archive), str(processed / f"{stamp}-{archive.name}"))
+              print(f"{archive.name} déployé ({len(written)} fichiers) et rangé dans archives/processed/.")
+          PY
+
+      - name: Committer et pousser
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Rien à committer."
+            exit 0
+          fi
+          git commit -m "chore: dézipper l'archive du projet Godot"
+          git push
