@@ -52,6 +52,12 @@ static func build(root: Node3D, vehicle_id: String) -> Vector3:
 	var length: float = spec["length"]
 	var height: float = spec["height"]
 	var width: float = spec["width"]
+	var model_path := "res://models/%s.glb" % vehicle_id
+	if ResourceLoader.exists(model_path):
+		var model := load(model_path) as PackedScene
+		if model != null:
+			root.add_child(model.instantiate())
+			return Vector3(width, height, length)
 	if spec.get("style", "") == "pickup":
 		_build_pickup(root, spec)
 	else:
