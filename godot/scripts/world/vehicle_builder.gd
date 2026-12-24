@@ -34,6 +34,11 @@ const SPECS := {
 		"base": Color(0.78, 0.79, 0.83), "accent": Color(0.06, 0.06, 0.07),
 		"window_top": 1.8, "window_bottom": 1.2,
 	},
+	"kia-carnival": {
+		"length": 5.1, "height": 1.85, "width": 2.0, "slope": 0.28, "axles": 1,
+		"base": Color(0.96, 0.96, 0.97), "accent": Color(0.15, 0.15, 0.17),
+		"window_top": 1.6, "window_bottom": 0.95, "spoiler": true,
+	},
 	"renault-master": {
 		"length": 6.4, "height": 2.85, "width": 2.2, "slope": 0.1, "axles": 1,
 		"base": Color(0.75, 0.76, 0.8), "accent": Color(0.8, 0.15, 0.15),
@@ -55,7 +60,18 @@ static func build(root: Node3D, vehicle_id: String) -> Vector3:
 	_add_wheels(root, spec)
 	if spec.get("roof_rack", false):
 		_add_roof_rack(root, spec)
+	if spec.get("spoiler", false):
+		_add_spoiler(root, spec)
 	return Vector3(width, height, length)
+
+
+static func _add_spoiler(root: Node3D, spec: Dictionary) -> void:
+	var length: float = spec["length"]
+	var height: float = spec["height"]
+	var width: float = spec["width"]
+	var base: Color = spec["base"]
+	_box(root, Vector3(width * 0.8, 0.05, 0.3), Vector3(0.0, height * 0.92, length * 0.5 - 0.25), base)
+	_box(root, Vector3(width * 0.5, 0.05, 0.08), Vector3(0.0, height * 0.92 - 0.06, length * 0.5 - 0.22), SKIRT)
 
 
 static func _add_roof_rack(root: Node3D, spec: Dictionary) -> void:
@@ -239,13 +255,16 @@ static func _add_lights_and_trim(root: Node3D, spec: Dictionary) -> void:
 	for side in [-1.0, 1.0]:
 		_box(root, Vector3(0.34, 0.2, 0.06), Vector3(side * width * 0.33, 1.45, -length * 0.5 - 0.01), HEADLIGHT)
 		_box(root, Vector3(0.3, 0.2, 0.06), Vector3(side * width * 0.33, 1.45, length * 0.5 + 0.01), TAIL_LIGHT)
-		_box(root, Vector3(0.2, 0.3, 0.1), Vector3(side * (width * 0.5 + 0.22), 2.35, -length * 0.5 + 0.8), GLASS)
-		_box(root, Vector3(0.08, 0.08, 0.5), Vector3(side * (width * 0.5 + 0.1), 2.35, -length * 0.5 + 0.8), CHROME)
+		var mirror_y := height * 0.8
+		_box(root, Vector3(0.2, 0.3, 0.1), Vector3(side * (width * 0.5 + 0.22), mirror_y, -length * 0.5 + 0.8), GLASS)
+		_box(root, Vector3(0.08, 0.08, 0.5), Vector3(side * (width * 0.5 + 0.1), mirror_y, -length * 0.5 + 0.8), CHROME)
 	_box(root, Vector3(width * 0.9, 0.3, 0.18), Vector3(0.0, 0.6, -length * 0.5 - 0.08), SKIRT)
 	_box(root, Vector3(width * 0.8, 0.38, 0.05), Vector3(0.0, 1.0, -length * 0.5 - 0.02), SKIRT)
 	_box(root, Vector3(width * 0.7, 0.45, 0.2), Vector3(0.0, 0.6, length * 0.5 + 0.08), SKIRT)
 	_box(root, Vector3(width * 0.6, 0.35, 0.8), Vector3(0.0, top + 0.18, length * 0.25), CHROME)
 	_box(root, Vector3(width * 0.6, 0.25, 0.04), Vector3(0.0, 1.05, -length * 0.5 - 0.03), Color(0.12, 0.12, 0.14))
+	if spec.get("spoiler", false):
+		_box(root, Vector3(width * 0.75, 0.2, 0.04), Vector3(0.0, 0.8, -length * 0.5 - 0.02), CHROME)
 	_box(root, Vector3(width * 0.7, 0.08, 0.7), Vector3(0.0, top + 0.02, -length * 0.5 + 0.9), WHITE_TRIM)
 
 
