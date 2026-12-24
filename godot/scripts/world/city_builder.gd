@@ -19,6 +19,19 @@ const POLE_COLOR := Color(0.3, 0.3, 0.32)
 const LAMP_COLOR := Color(1.0, 0.95, 0.7)
 const SIDEWALK_EDGE_X := 6.5
 const TREE_SPACING := 14.0
+const MODEL_DIR := "res://models/buildings/"
+const COMMERCIAL_SCALE := 8.0
+const SUBURBAN_SCALE := 6.0
+const IMPORTANT_MODELS := [
+	"building-a", "building-b", "building-c", "building-d", "building-e", "building-f", "building-g",
+	"building-h", "building-i", "building-j", "building-k", "building-l", "building-m", "building-n",
+	"building-skyscraper-a", "building-skyscraper-b", "building-skyscraper-c", "building-skyscraper-d", "building-skyscraper-e",
+]
+const VILLAGE_MODELS := [
+	"house_type01", "house_type02", "house_type03", "house_type04", "house_type05", "house_type06", "house_type07",
+	"house_type08", "house_type09", "house_type10", "house_type11", "house_type12", "house_type13", "house_type14",
+	"house_type15", "house_type16", "house_type17", "house_type18", "house_type19", "house_type20", "house_type21",
+]
 
 
 func build_city(city_name: String, z: float, important: bool) -> void:
@@ -47,9 +60,9 @@ func build_station_sign(z: float, text: String) -> Label3D:
 	_box(Vector3(4.6, 1.2, 0.12), Vector3(pole_x, 5.2, z), Color(0.1, 0.3, 0.55))
 	var label := Label3D.new()
 	label.text = text
-	label.font_size = 40
-	label.pixel_size = 0.012
-	label.outline_size = 8
+	label.font_size = 28
+	label.pixel_size = 0.006
+	label.outline_size = 6
 	label.modulate = Color.WHITE
 	label.position = Vector3(pole_x, 5.2, z + 0.1)
 	add_child(label)
@@ -57,6 +70,8 @@ func build_station_sign(z: float, text: String) -> Label3D:
 
 
 func _build_building(rng: RandomNumberGenerator, side: float, z: float, important: bool) -> void:
+	if _place_model(rng, side, z, important):
+		return
 	var width := rng.randf_range(7.0, 11.0)
 	var depth := rng.randf_range(9.0, 15.0)
 	var floors := rng.randi_range(4, 7) if important else rng.randi_range(2, 3)
@@ -85,6 +100,28 @@ func _build_building(rng: RandomNumberGenerator, side: float, z: float, importan
 		_box(Vector3(0.05, 1.8, depth * 0.85), Vector3(face_x, 1.3, building_z), SHOP_GLASS)
 	else:
 		_box(Vector3(0.05, 1.8, depth * 0.5), Vector3(face_x, 1.3, building_z), WINDOW_COLOR)
+
+
+func _place_model(rng: RandomNumberGenerator, side: float, z: float, important: bool) -> bool:
+	var names: Array = IMPORTANT_MODELS if important else VILLAGE_MODELS
+	var model_scale := COMMERCIAL_SCALE if important else SUBURBAN_SCALE
+	var model_name: String = names[rng.randi() % names.size()]
+	var path := "%s%s.glb" % [MODEL_DIR, model_name]
+	if not ResourceLoader.exists(path):
+		return false
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return false
+	var node := packed.instantiate() as Node3D
+	var bounds := VehicleBuilder._local_bounds(node)
+	var centre := bounds.get_center()
+	var x := side * rng.randf_range(13.0, 19.0)
+	var building_z := z + rng.randf_range(-42.0, 42.0)
+	node.scale = Vector3(model_scale, model_scale, model_scale)
+	node.position = Vector3(x - centre.x * model_scale, -bounds.position.y * model_scale, building_z - centre.z * model_scale)
+	node.rotation_degrees.y = 90.0 if side < 0.0 else -90.0
+	add_child(node)
+	return true
 
 
 func _build_palm(rng: RandomNumberGenerator, x: float, z: float) -> void:
