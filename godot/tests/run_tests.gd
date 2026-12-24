@@ -87,7 +87,7 @@ func test_catalogue() -> void:
 	var rn7_cities: Array = circuits[0]["cities"]
 	check(String(rn7_cities[rn7_cities.size() - 1]["name"]) == "Toliara", "catalogue : terminus RN7 Toliara")
 	check(String(rn7_cities[1]["region"]) == "Vakinankaratra", "catalogue : région d'Antsirabe")
-	check(GameData.vehicles().size() == 5, "catalogue : cinq véhicules (dont le 4x4)")
+	check(GameData.vehicles().size() == 6, "catalogue : six véhicules (dont le 4x4 et la Kia)")
 	check(GameData.road_traffic().size() == 4, "catalogue : quatre véhicules de trafic")
 
 
