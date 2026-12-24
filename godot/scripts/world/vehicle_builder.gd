@@ -15,11 +15,13 @@ const WHITE_TRIM := Color(0.96, 0.96, 0.96)
 
 const SPECS := {
 	"mercedes-sprinter": {
+		"flip": true,
 		"length": 6.0, "height": 2.95, "width": 2.2, "slope": 0.04, "axles": 1,
 		"base": Color(0.95, 0.95, 0.96), "accent": Color(0.2, 0.2, 0.22),
 		"window_top": 2.45, "window_bottom": 1.25, "roof_rack": true,
 	},
 	"mazda-tct": {
+		"flip": true,
 		"length": 7.2, "height": 3.0, "width": 2.4, "slope": 0.22, "axles": 1,
 		"base": Color(0.92, 0.45, 0.12), "accent": Color(0.15, 0.15, 0.17),
 		"window_top": 2.55, "window_bottom": 1.4,
@@ -35,11 +37,13 @@ const SPECS := {
 		"window_top": 1.8, "window_bottom": 1.2,
 	},
 	"kia-carnival": {
+		"flip": true,
 		"length": 5.1, "height": 1.85, "width": 2.0, "slope": 0.28, "axles": 1,
 		"base": Color(0.96, 0.96, 0.97), "accent": Color(0.15, 0.15, 0.17),
 		"window_top": 1.6, "window_bottom": 0.95, "spoiler": true,
 	},
 	"renault-master": {
+		"flip": true,
 		"length": 6.4, "height": 2.85, "width": 2.2, "slope": 0.1, "axles": 1,
 		"base": Color(0.75, 0.76, 0.8), "accent": Color(0.8, 0.15, 0.15),
 		"window_top": 2.4, "window_bottom": 1.6,
@@ -52,12 +56,8 @@ static func build(root: Node3D, vehicle_id: String) -> Vector3:
 	var length: float = spec["length"]
 	var height: float = spec["height"]
 	var width: float = spec["width"]
-	var model_path := "res://models/%s.glb" % vehicle_id
-	if ResourceLoader.exists(model_path):
-		var model := load(model_path) as PackedScene
-		if model != null:
-			root.add_child(model.instantiate())
-			return Vector3(width, height, length)
+	if _load_model(root, vehicle_id, spec):
+		return Vector3(width, height, length)
 	if spec.get("style", "") == "pickup":
 		_build_pickup(root, spec)
 	else:
@@ -69,6 +69,54 @@ static func build(root: Node3D, vehicle_id: String) -> Vector3:
 	if spec.get("spoiler", false):
 		_add_spoiler(root, spec)
 	return Vector3(width, height, length)
+
+
+static func _load_model(root: Node3D, vehicle_id: String, spec: Dictionary) -> bool:
+	var model_path := "res://models/%s.glb" % vehicle_id
+	if not ResourceLoader.exists(model_path):
+		return false
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		return false
+	var holder := Node3D.new()
+	holder.add_child(packed.instantiate())
+	root.add_child(holder)
+	var bounds := _local_bounds(holder)
+	if bounds.size.z <= 0.0:
+		holder.queue_free()
+		return false
+	var target_length: float = spec["length"]
+	var factor := target_length / bounds.size.z
+	holder.scale = Vector3(factor, factor, factor)
+	var centre := bounds.get_center() * factor
+	holder.position = Vector3(-centre.x, -bounds.position.y * factor, -centre.z)
+	if spec.get("flip", false):
+		holder.rotation_degrees.y = 180.0
+	return true
+
+
+static func _local_bounds(holder: Node3D) -> AABB:
+	var bounds := AABB()
+	var first := true
+	var stack: Array = [holder]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for child in node.get_children():
+			stack.append(child)
+		if node is MeshInstance3D and node.mesh != null:
+			var transform := Transform3D.IDENTITY
+			var current: Node = node
+			while current != holder and current != null:
+				if current is Node3D:
+					transform = (current as Node3D).transform * transform
+				current = current.get_parent()
+			var local: AABB = transform * node.mesh.get_aabb()
+			if first:
+				bounds = local
+				first = false
+			else:
+				bounds = bounds.merge(local)
+	return bounds
 
 
 static func _add_spoiler(root: Node3D, spec: Dictionary) -> void:
