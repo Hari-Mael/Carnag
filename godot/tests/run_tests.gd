@@ -10,6 +10,7 @@ func _init() -> void:
 	test_vehicle_condition()
 	test_fuel_and_departure()
 	test_stations_and_belt()
+	test_gearbox()
 	test_security()
 	test_catalogue()
 	test_progression()
@@ -342,3 +343,20 @@ func test_real_fuel_and_repair_cost() -> void:
 	var before := repair_sim.money()
 	check(repair_sim.repair(100.0), "réparation : réparation acceptée à la station")
 	check(before - repair_sim.money() >= VehicleCondition.REPAIR_MIN_COST, "réparation : minimum 50 000 Ar")
+
+
+func test_gearbox() -> void:
+	var g := Gearbox.new()
+	check(g.gear() == 1 and not g.is_reverse(), "boîte : démarrage en premier rapport")
+	check(not g.shift_up(), "boîte : pas de changement sans embrayage")
+	g.set_clutch(true)
+	check(g.shift_up() and g.gear() == 2, "boîte : passage du rapport 2 avec embrayage")
+	for _i in range(5):
+		g.shift_up()
+	check(g.gear() == Gearbox.GEAR_COUNT, "boîte : limité au 5e rapport")
+	check(g.max_speed_kmh(1.0) > float(Gearbox.GEAR_MAX_KMH[0]), "boîte : vitesse max croît avec le rapport")
+	check(not g.toggle_reverse(false), "boîte : marche arrière refusée en roulant")
+	check(g.toggle_reverse(true) and g.is_reverse(), "boîte : marche arrière à l'arrêt")
+	check(g.max_speed_kmh(1.0) == Gearbox.REVERSE_MAX_KMH, "boîte : vitesse max en marche arrière")
+	g.set_clutch(false)
+	check(g.toggle_reverse(true) and not g.is_reverse(), "boîte : retour en marche avant")

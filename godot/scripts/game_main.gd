@@ -23,6 +23,8 @@ var _interior: BusInterior
 var _camera: Camera3D
 var _environment: Environment
 var _sky: Sky3D
+var _gearbox := Gearbox.new()
+var _gear_label_text := ""
 var _weather_fx: WeatherFx
 var _steering_hud: SteeringWheelHud
 var _view := 0
@@ -74,15 +76,18 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var can_drive := _sim.can_drive()
 	var at_stop := _sim.remaining_km() <= GameData.ARRIVAL_TOLERANCE_KM
-	var accelerate := (Input.is_action_pressed("ui_up") or _throttle) and can_drive and not at_stop
+	var gas := (Input.is_action_pressed("ui_up") or _throttle) and can_drive and not at_stop and not _gearbox.clutch_down()
 	var brake := Input.is_action_pressed("ui_down") or _brake or at_stop or not can_drive
+	var limit := _gearbox.max_speed_kmh(_vehicle_speed_factor)
 
-	if accelerate:
-		_speed_kmh = minf(_speed_kmh + ACCELERATION_KMH_PER_S * delta, TOP_SPEED_KMH * _vehicle_speed_factor)
-	elif brake:
+	if brake:
 		_speed_kmh = maxf(0.0, _speed_kmh - BRAKE_KMH_PER_S * delta)
+	elif gas:
+		_speed_kmh = minf(_speed_kmh + ACCELERATION_KMH_PER_S * delta, limit)
 	else:
 		_speed_kmh = maxf(0.0, _speed_kmh - COAST_DECELERATION_KMH_PER_S * delta)
+	if _speed_kmh > limit:
+		_speed_kmh = maxf(limit, _speed_kmh - COAST_DECELERATION_KMH_PER_S * delta)
 
 	var steer_input := _steer
 	if Input.is_action_pressed("ui_left"):
@@ -91,7 +96,8 @@ func _physics_process(delta: float) -> void:
 		steer_input += 1.0
 	steer_input = clampf(steer_input, -1.0, 1.0)
 
-	_sim.drive(_speed_kmh * delta / 3600.0)
+	if not _gearbox.is_reverse():
+		_sim.drive(_speed_kmh * delta / 3600.0)
 
 	_bus.velocity.x = steer_input * STEER_LATERAL_SPEED * (_speed_kmh / TOP_SPEED_KMH)
 	_bus.velocity.y -= GRAVITY * delta
@@ -220,7 +226,7 @@ func _build_hud() -> void:
 		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
 	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
 	panel.add_child(_vehicle_picker)
-	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "parts", "station", "belt"]:
+	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "parts", "station", "belt", "gear"]:
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 16)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -264,10 +270,17 @@ func _build_hud() -> void:
 	var pedals := VBoxContainer.new()
 	pedals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	pedals.offset_left = -200.0
-	pedals.offset_top = -260.0
+	pedals.offset_top = -370.0
 	pedals.offset_right = -16.0
 	pedals.offset_bottom = -16.0
 	layer.add_child(pedals)
+	var gears := HBoxContainer.new()
+	pedals.add_child(gears)
+	gears.add_theme_constant_override("separation", 6)
+	_add_gear_button(gears, "R", func() -> void: _on_reverse_pressed())
+	_add_gear_button(gears, "V-", func() -> void: _on_shift_pressed(false))
+	_add_gear_button(gears, "V+", func() -> void: _on_shift_pressed(true))
+	_add_hold_button(pedals, "Embrayage", func(pressed: bool) -> void: _gearbox.set_clutch(pressed), Vector2(184.0, 56.0))
 	_add_hold_button(pedals, "GAZ", func(pressed: bool) -> void: _throttle = pressed, Vector2(184.0, 130.0))
 	_add_hold_button(pedals, "Frein", func(pressed: bool) -> void: _brake = pressed, Vector2(184.0, 70.0))
 
@@ -291,7 +304,7 @@ func _build_hud() -> void:
 	actions.offset_top = 16.0
 	actions.offset_right = -16.0
 	layer.add_child(actions)
-	_add_button(actions, "Arriver", func() -> void: _on_arrive_pressed())
+	_add_button(actions, "Porte", func() -> void: _on_arrive_pressed())
 	_add_button(actions, "Plein", func() -> void: _on_refuel_pressed())
 	_add_button(actions, "Réparer", func() -> void: _on_repair_pressed())
 	_departure_picker = OptionButton.new()
@@ -375,6 +388,15 @@ func _add_button(parent: Control, text: String, action: Callable) -> void:
 	parent.add_child(button)
 
 
+func _add_gear_button(parent: Control, text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(60.0, 52.0)
+	button.add_theme_font_size_override("font_size", 18)
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+
 func _add_hold_button(parent: Control, text: String, action: Callable, min_size: Vector2) -> void:
 	var button := Button.new()
 	button.text = text
@@ -408,6 +430,22 @@ func _on_fuel_selected(index: int) -> void:
 	var fuel_types: Array = VehicleCondition.fuel_types()
 	if not _sim.set_fuel_type(String(fuel_types[index])):
 		_fuel_picker.select(maxi(0, fuel_types.find(_sim.fuel_type())))
+
+
+func _on_reverse_pressed() -> void:
+	if not _gearbox.toggle_reverse(_speed_kmh < 0.6):
+		_sim.log_message.emit("Arrête-toi pour passer en marche arrière.")
+		return
+	_sim.log_message.emit("Marche arrière." if _gearbox.is_reverse() else "Marche avant.")
+
+
+func _on_shift_pressed(up: bool) -> void:
+	if not _gearbox.clutch_down():
+		_sim.log_message.emit("Maintiens l'Embrayage pour changer de rapport.")
+		return
+	var changed := _gearbox.shift_up() if up else _gearbox.shift_down()
+	if changed:
+		_sim.log_message.emit("Rapport %d (max %d km/h)." % [_gearbox.gear(), int(_gearbox.max_speed_kmh(_vehicle_speed_factor))])
 
 
 func _on_view_pressed() -> void:
@@ -535,6 +573,7 @@ func _sync_visuals() -> void:
 	_labels["parts"].text = "Moteur %.0f · Huile %.0f · Freins %.0f · Pneus %.0f\nBatterie %.0f · Refroid. %.0f · Embrayage %.0f · Suspension %.0f" % [
 		_sim.part("Moteur"), _sim.part("Huile"), _sim.part("Freins"), _sim.part("Pneus"),
 		_sim.part("Batterie"), _sim.part("Refroidissement"), _sim.part("Embrayage"), _sim.part("Suspension")]
+	_labels["gear"].text = "%s · max %d km/h%s" % [_gearbox.label(), int(_gearbox.max_speed_kmh(_vehicle_speed_factor)), " · embrayage" if _gearbox.clutch_down() else ""]
 	_labels["station"].text = "Station ici : oui" if _sim.is_station_here() else "Station ici : non (stations toutes les 2 régions)"
 	var belt_warning := _sim.belt_fastened() or _speed_kmh < 30.0
 	_labels["belt"].text = "Ceinture : mise" if _sim.belt_fastened() else "Ceinture : non mise"
