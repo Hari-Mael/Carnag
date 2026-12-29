@@ -24,6 +24,7 @@ var _game_over: bool = false
 var _has_departed: bool = false
 var _month: int = 12
 var _segment_incident_done: bool = false
+var _driver := DriverRules.new()
 
 
 func _init(circuits: Array, vehicle: Dictionary, rng, road_traffic: Array = [], initial_fuel: float = GameData.GAUGE_MAX, month: int = 12) -> void:
@@ -109,6 +110,61 @@ func can_act() -> bool:
 	return not _game_over and not is_journey_completed()
 
 
+func can_drive() -> bool:
+	return can_act() and not _under_repair and not _driver.blocks_driving()
+
+
+func driver_index() -> int:
+	return _driver.current_index()
+
+
+func driver_fatigue() -> float:
+	return _driver.current_fatigue()
+
+
+func meal_due() -> bool:
+	return _driver.meal_due()
+
+
+func pause_due() -> bool:
+	return _driver.pause_due()
+
+
+func minutes_until_meal() -> float:
+	return _driver.minutes_until_meal()
+
+
+func minutes_until_pause() -> float:
+	return _driver.minutes_until_pause()
+
+
+func take_meal() -> bool:
+	if _game_over or _under_repair:
+		return false
+	_journey_time += DriverRules.MEAL_DURATION_HOURS
+	_driver.register_meal()
+	log_message.emit("Repas pris : %.0f h. Les chauffeurs se reposent." % DriverRules.MEAL_DURATION_HOURS)
+	return true
+
+
+func take_pause() -> bool:
+	if _game_over or _under_repair:
+		return false
+	_journey_time += DriverRules.PAUSE_DURATION_HOURS
+	_driver.register_pause()
+	log_message.emit("Pause de 15 minutes.")
+	return true
+
+
+func change_driver() -> bool:
+	if _game_over or _under_repair:
+		return false
+	if not _driver.change_driver():
+		return false
+	log_message.emit("Chauffeur %d prend le volant (fatigue %.0f %%)." % [_driver.current_index() + 1, _driver.current_fatigue()])
+	return true
+
+
 func can_change_vehicle() -> bool:
 	return can_act() and _current_step == 0 and _reservations.is_empty()
 
@@ -163,6 +219,7 @@ func select_circuit(circuit_id: String) -> bool:
 	_game_over = false
 	_has_departed = false
 	_segment_incident_done = false
+	_driver = DriverRules.new()
 	_reservations.clear()
 	log_message.emit("Circuit : %s | Départ : %s | Arrivée : %s" % [String(_circuit["name"]), String(_circuit["departure"]), String(_circuit["arrival"])])
 	log_message.emit("Météo du tronçon 1 : %s." % String(current_weather()["label"]))
@@ -206,7 +263,7 @@ func book_ticket(passenger_name: String, days: int, destination_index: int, meth
 
 
 func drive(distance_km: float) -> void:
-	if _game_over or _under_repair or distance_km <= 0.0 or is_journey_completed():
+	if not can_drive() or distance_km <= 0.0:
 		return
 	var km_driven := minf(distance_km, remaining_km())
 	if km_driven <= 0.0:
@@ -221,7 +278,9 @@ func drive(distance_km: float) -> void:
 	var fuel_factor: float = float(condition["fuel"]) * float(_vehicle["fuel"]) * float(weather["fuel"])
 	_fuel = clampf(_fuel - km_driven * 0.05 * fuel_factor, 0.0, GameData.GAUGE_MAX)
 	_health = clampf(_health - km_driven * 0.02 * float(condition["damage"]), 0.0, GameData.GAUGE_MAX)
-	_journey_time += km_driven / _effective_speed()
+	var hours := km_driven / _effective_speed()
+	_journey_time += hours
+	_driver.add_driving_hours(hours)
 	_segment_progress_km += km_driven
 	_simulate_encounter()
 	_check_breakdown()
@@ -371,6 +430,7 @@ func _take_meal_break() -> void:
 		return
 	var duration: float = _rng.randf_range(1.0, 1.5)
 	_journey_time += duration
+	_driver.register_meal()
 	log_message.emit("Fiantsorohana sakafo : %.1f h." % duration)
 
 
@@ -379,6 +439,7 @@ func _take_overnight_stop() -> void:
 		return
 	var duration: float = _rng.randf_range(9.0, 14.0)
 	_journey_time += duration
+	_driver.register_overnight_rest()
 	log_message.emit("Fijanonana alina : %.1f h." % duration)
 
 
@@ -392,7 +453,7 @@ func _segment_average_speed() -> float:
 
 
 func _effective_speed() -> float:
-	return _segment_average_speed() * float(_vehicle["speed"]) * float(current_weather()["speed"])
+	return _segment_average_speed() * float(_vehicle["speed"]) * float(current_weather()["speed"]) * _driver.speed_factor()
 
 
 func _segment_alert() -> bool:

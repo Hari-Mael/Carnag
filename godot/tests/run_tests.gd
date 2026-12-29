@@ -6,6 +6,7 @@ var _failures: int = 0
 
 func _init() -> void:
 	test_regions()
+	test_driver_rules()
 	test_security()
 	test_catalogue()
 	test_progression()
@@ -72,6 +73,7 @@ func test_cyclone_wait() -> void:
 	var messages: Array = []
 	var sim := TaxiSimulation.new(GameData.circuits(), GameData.vehicles()[0], FakeRng.new(0.0), [], 100.0, 1)
 	sim.log_message.connect(func(message: String) -> void: messages.append(message))
+	_rest(sim)
 	sim.drive(170.0)
 	sim.arrive()
 	var waited := false
@@ -94,14 +96,18 @@ func test_catalogue() -> void:
 func test_progression() -> void:
 	var sim := make_sim()
 	check(not sim.arrive(), "progression : arrivée refusée sans avoir roulé")
+	_rest(sim)
 	sim.drive(100.0)
 	check(not sim.arrive(), "progression : arrivée refusée avant 170 km")
+	_rest(sim)
 	sim.drive(1000.0)
 	check(absf(sim.remaining_km()) < 0.001, "progression : distance restante nulle après conduite plafonnée")
 	check(sim.arrive(), "progression : arrivée à Antsirabe")
 	check(absf(sim.progress_fraction() - 170.0 / 900.0) < 0.001, "progression : fraction globale 170/900")
 	var fuel_before := sim.fuel()
+	_rest(sim)
 	sim.drive(0.0)
+	_rest(sim)
 	sim.drive(-5.0)
 	check(sim.fuel() == fuel_before, "progression : distance nulle ou négative ignorée")
 
@@ -111,7 +117,9 @@ func test_weather() -> void:
 	var rain := make_sim(0.1)
 	check(String(clear.current_weather()["id"]) == "clear", "météo : ciel dégagé par défaut")
 	check(String(rain.current_weather()["id"]) == "rain", "météo : pluie quand le tirage est bas")
+	_rest(clear)
 	clear.drive(50.0)
+	_rest(rain)
 	rain.drive(50.0)
 	check(rain.fuel() < clear.fuel(), "météo : la pluie consomme davantage")
 	check(rain.journey_time() > clear.journey_time(), "météo : la pluie ralentit le trajet")
@@ -131,6 +139,7 @@ func test_vehicles() -> void:
 		sim.book_ticket("P%d" % index, 1, 1, "guichet")
 	check(sim.reservations().size() == 9, "véhicule : neuf places maximum")
 	var after := make_sim()
+	_rest(after)
 	after.drive(10.0)
 	check(not after.select_vehicle(GameData.vehicles()[0]), "véhicule : changement refusé après départ")
 
@@ -140,10 +149,12 @@ func test_bookings() -> void:
 	check(not sim.book_ticket("Test", 2, 0, "guichet"), "réservation : refusée au même arrêt")
 	check(sim.book_ticket("Test", 2, 2, "mobile"), "réservation : acceptée vers Ambositra")
 	check(sim.money() == GameData.STARTING_ARIARY + 40000, "réservation : encaissement du billet")
+	_rest(sim)
 	sim.drive(170.0)
 	sim.arrive()
 	check(sim.reservations().size() == 1, "réservation : passager toujours à bord avant sa destination")
 	check(sim.money() == GameData.STARTING_ARIARY + 40000 - 25000 - 15000, "réservation : frais de contrôle et de file payés à Antsirabe")
+	_rest(sim)
 	sim.drive(80.0)
 	sim.arrive()
 	check(sim.reservations().is_empty(), "réservation : passager descendu à Ambositra")
@@ -157,6 +168,7 @@ func test_traffic() -> void:
 	var messages: Array = []
 	var sim := make_sim(0.99, GameData.road_traffic())
 	sim.log_message.connect(func(message: String) -> void: messages.append(message))
+	_rest(sim)
 	sim.drive(50.0)
 	var with_traffic := false
 	for message in messages:
@@ -164,6 +176,7 @@ func test_traffic() -> void:
 			with_traffic = true
 	check(with_traffic, "trafic : croisement journalisé")
 	var plain := make_sim()
+	_rest(plain)
 	plain.drive(50.0)
 	check(absf(sim.journey_time() - plain.journey_time() - 0.05) < 0.0001, "trafic : retard du sprinter ajouté au temps")
 
@@ -172,6 +185,7 @@ func test_game_over() -> void:
 	var sim := make_sim(0.99, [], 1.0)
 	var count: Array = [0]
 	sim.game_over.connect(func() -> void: count[0] += 1)
+	_rest(sim)
 	sim.drive(100.0)
 	check(sim.is_game_over(), "fin : panne sèche déclenche Game Over")
 	check(count[0] == 1, "fin : notification unique")
@@ -185,6 +199,7 @@ func test_full_journey() -> void:
 	var guard := 0
 	while not sim.is_journey_completed() and not sim.is_game_over() and guard < 100:
 		sim.refuel(100.0)
+		_rest(sim)
 		sim.drive(1000.0)
 		sim.arrive()
 		guard += 1
@@ -198,12 +213,15 @@ func test_security() -> void:
 	var messages: Array = []
 	var quiet := make_sim(0.99, [], 100.0, {}, 1)
 	quiet.log_message.connect(func(message: String) -> void: messages.append(message))
+	_rest(quiet)
 	quiet.drive(170.0)
 	quiet.arrive()
+	_rest(quiet)
 	quiet.drive(100.0)
 	check(not quiet.is_game_over(), "sécurité : pas d'incident quand le tirage est haut")
 	var at_risk := TaxiSimulation.new(GameData.circuits(), GameData.vehicles()[0], FakeRng.new(0.0), [], 100.0, 1)
 	for _step in range(3):
+		_rest(at_risk)
 		at_risk.drive(1000.0)
 		at_risk.arrive()
 	var alerted := false
@@ -218,7 +236,39 @@ func test_security() -> void:
 			incidents[0] += 1)
 	while not journey.is_journey_completed() and not journey.is_game_over():
 		journey.refuel(100.0)
+		_rest(journey)
 		journey.drive(1000.0)
 		journey.arrive()
 	check(incidents[0] >= 1, "sécurité : au moins un incident sur le tronçon RN7 signalé")
 	check(journey.is_journey_completed(), "sécurité : le trajet reste achevable après incident")
+
+
+func _rest(sim: TaxiSimulation) -> void:
+	if sim.meal_due():
+		sim.take_meal()
+	if sim.pause_due():
+		sim.take_pause()
+
+
+func test_driver_rules() -> void:
+	var rules := DriverRules.new()
+	rules.add_driving_hours(2.0)
+	check(rules.pause_due(), "chauffeur : pause due après 2 h de conduite")
+	check(rules.blocks_driving(), "chauffeur : conduite bloquée tant que la pause n'est pas prise")
+	rules.register_pause()
+	check(not rules.blocks_driving(), "chauffeur : conduite libre après la pause")
+	rules.add_driving_hours(4.0)
+	check(rules.meal_due(), "chauffeur : repas dû après 6 h de conduite")
+	check(not rules.pause_due(), "chauffeur : pause non due quand le repas l'est")
+	rules.register_meal()
+	check(not rules.blocks_driving(), "chauffeur : conduite libre après le repas")
+	check(rules.current_fatigue() < 30.0, "chauffeur : le repas réduit la fatigue")
+	check(rules.change_driver() and rules.current_index() == 1, "chauffeur : changement vers le chauffeur le plus reposé")
+	var tired := DriverRules.new()
+	tired.add_driving_hours(7.0)
+	check(tired.speed_factor() == DriverRules.SLOWDOWN_FACTOR, "chauffeur : ralentissement au-delà de 85 % de fatigue")
+	var sim := make_sim()
+	sim.drive(400.0)
+	check(sim.meal_due() or sim.pause_due(), "simulation : une pause ou un repas est dû après une longue conduite")
+	check(not sim.can_drive(), "simulation : conduite bloquée quand une pause est due")
+	check(sim.take_pause() and sim.can_drive(), "simulation : la pause débloque la conduite")

@@ -68,7 +68,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var can_drive := _sim.can_act() and not _sim.under_repair()
+	var can_drive := _sim.can_drive()
 	var at_stop := _sim.remaining_km() <= GameData.ARRIVAL_TOLERANCE_KM
 	var accelerate := (Input.is_action_pressed("ui_up") or _throttle) and can_drive and not at_stop
 	var brake := Input.is_action_pressed("ui_down") or _brake or at_stop or not can_drive
