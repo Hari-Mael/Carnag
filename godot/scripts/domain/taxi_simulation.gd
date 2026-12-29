@@ -15,7 +15,7 @@ var _reservations: Array = []
 var _current_step: int = 0
 var _segment_progress_km: float = 0.0
 var _money: int = GameData.STARTING_ARIARY
-var _fuel: float = GameData.GAUGE_MAX
+var _fuel: float = VehicleCondition.fuel_reservoir_liters("gasoil")
 var _condition := VehicleCondition.new()
 var _fuel_type: String = "gasoil"
 var _start_hour: float = 9.0
@@ -37,7 +37,7 @@ func _init(circuits: Array, vehicle: Dictionary, rng, road_traffic: Array = [], 
 	_road_traffic = road_traffic
 	_month = month
 	select_circuit(String(circuits[0]["id"]))
-	_fuel = initial_fuel
+	_fuel = initial_fuel / 100.0 * VehicleCondition.fuel_reservoir_liters(_fuel_type)
 
 
 func circuits() -> Array:
@@ -82,7 +82,15 @@ func money() -> int:
 
 
 func fuel() -> float:
+	return _fuel / VehicleCondition.fuel_reservoir_liters(_fuel_type) * GameData.GAUGE_MAX
+
+
+func fuel_liters() -> float:
 	return _fuel
+
+
+func fuel_reservoir() -> float:
+	return VehicleCondition.fuel_reservoir_liters(_fuel_type)
 
 
 func health() -> float:
@@ -139,6 +147,7 @@ func set_fuel_type(fuel_type_id: String) -> bool:
 	if not can_change_departure() or not VehicleCondition.FUEL_TYPES.has(fuel_type_id):
 		return false
 	_fuel_type = fuel_type_id
+	_fuel = fuel_reservoir()
 	log_message.emit("Carburant : %s." % VehicleCondition.fuel_label(fuel_type_id))
 	return true
 
@@ -268,7 +277,7 @@ func select_circuit(circuit_id: String) -> bool:
 	_current_step = 0
 	_segment_progress_km = 0.0
 	_money = GameData.STARTING_ARIARY
-	_fuel = GameData.GAUGE_MAX
+	_fuel = VehicleCondition.fuel_reservoir_liters(_fuel_type)
 	_condition = VehicleCondition.new()
 	_journey_time = 0.0
 	_under_repair = false
@@ -333,7 +342,7 @@ func drive(distance_km: float) -> void:
 	var condition: Dictionary = GameData.road_condition(String(c[_current_step]["condition"]))
 	var weather := current_weather()
 	var fuel_factor: float = float(condition["fuel"]) * float(_vehicle["fuel"]) * float(weather["fuel"])
-	_fuel = clampf(_fuel - km_driven * 0.05 * fuel_factor * VehicleCondition.fuel_consumption(_fuel_type), 0.0, GameData.GAUGE_MAX)
+	_fuel = clampf(_fuel - km_driven * 0.10 * fuel_factor * VehicleCondition.fuel_consumption(_fuel_type), 0.0, fuel_reservoir())
 	_condition.wear(km_driven, float(condition["damage"]))
 	var hours := km_driven / _effective_speed()
 	_journey_time += hours
@@ -353,14 +362,14 @@ func refuel(percent: float) -> bool:
 	if not is_station_here():
 		log_message.emit("Pas de station ici. Stations toutes les 2 régions.")
 		return false
-	var amount := minf(percent, GameData.GAUGE_MAX - _fuel)
-	var cost: int = int(ceil(amount * VehicleCondition.fuel_price_per_percent(_fuel_type)))
+	var amount := minf(percent / GameData.GAUGE_MAX * fuel_reservoir(), fuel_reservoir() - _fuel)
+	var cost: int = int(ceil(amount * VehicleCondition.fuel_price_per_liter(_fuel_type)))
 	if amount <= 0.0 or cost > _money:
 		log_message.emit("Tsy azo atao ny fameno solika.")
 		return false
-	_fuel = clampf(_fuel + amount, 0.0, GameData.GAUGE_MAX)
+	_fuel = clampf(_fuel + amount, 0.0, fuel_reservoir())
 	_money -= cost
-	log_message.emit("Solika nampiana : %.1f %% (%d Ar)." % [amount, cost])
+	log_message.emit("Solika nampiana : %.1f L (%d Ar)." % [amount, cost])
 	return true
 
 
@@ -371,7 +380,7 @@ func repair(percent: float) -> bool:
 		log_message.emit("Pas de garage ici. Garages toutes les 2 régions.")
 		return false
 	var amount := minf(percent, _condition.missing_percent())
-	var cost: int = int(ceil(amount * GameData.REPAIR_PRICE_PER_PERCENT))
+	var cost: int = int(ceil(maxf(float(VehicleCondition.REPAIR_MIN_COST), _condition.repair_quote(amount))))
 	if amount <= 0.0 or cost > _money:
 		log_message.emit("Tsy azo atao ny fanamboarana.")
 		return false

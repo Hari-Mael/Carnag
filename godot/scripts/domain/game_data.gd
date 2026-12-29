@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const STARTING_ARIARY := 500000
+const STARTING_ARIARY := 1000000
 const CONTROL_FEE := 25000
 const COOPERATIVE_FEE := 15000
 const FUEL_PRICE_PER_PERCENT := 1500

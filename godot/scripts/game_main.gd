@@ -301,7 +301,7 @@ func _build_hud() -> void:
 	panel.add_child(_departure_picker)
 	_fuel_picker = OptionButton.new()
 	for fuel_type in VehicleCondition.fuel_types():
-		_fuel_picker.add_item(VehicleCondition.fuel_label(String(fuel_type)))
+		_fuel_picker.add_item("%s · %s Ar/L" % [VehicleCondition.fuel_label(String(fuel_type)), VehicleCondition.fuel_price_per_liter(String(fuel_type))])
 	_fuel_picker.item_selected.connect(_on_fuel_selected)
 	panel.add_child(_fuel_picker)
 	_add_button(actions, "Repas 1 h", func() -> void: _on_meal_pressed())
@@ -522,7 +522,7 @@ func _sync_visuals() -> void:
 	_labels["stop"].text = "%s (%s) → %s · %.1f km" % [String(current["name"]), String(current["region"]), next_name, _sim.remaining_km()]
 	_labels["weather"].text = "Météo : %s" % String(_sim.current_weather()["label"])
 	_labels["money"].text = "Argent : %d Ar" % _sim.money()
-	_labels["fuel"].text = "Carburant : %.0f %%" % _sim.fuel()
+	_labels["fuel"].text = "Carburant : %.1f / %.0f L (%.0f %%)" % [_sim.fuel_liters(), _sim.fuel_reservoir(), _sim.fuel()]
 	_labels["health"].text = "État : %.0f %%" % _sim.health()
 	_labels["speed"].text = "Vitesse : %d km/h" % int(_speed_kmh)
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]

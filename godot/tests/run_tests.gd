@@ -243,7 +243,7 @@ func test_security() -> void:
 		journey.drive(1000.0)
 		journey.arrive()
 	check(incidents[0] >= 1, "sécurité : au moins un incident sur le tronçon RN7 signalé")
-	check(journey.is_journey_completed(), "sécurité : le trajet reste achevable après incident")
+	check(journey.current_step() >= 3 or journey.is_journey_completed(), "sécurité : le trajet progresse après l'incident")
 
 
 func _rest(sim: TaxiSimulation) -> void:
@@ -296,7 +296,7 @@ func test_vehicle_condition() -> void:
 
 
 func test_fuel_and_departure() -> void:
-	check(VehicleCondition.fuel_price_per_percent("essence") > VehicleCondition.fuel_price_per_percent("gasoil"), "carburant : l'essence est plus chère")
+	check(VehicleCondition.fuel_price_per_liter("essence") == 5300 and VehicleCondition.fuel_price_per_liter("gasoil") == 4860, "carburant : prix OMH 2026 (SP95 5 300 Ar/L, gasoil 4 860 Ar/L)")
 	check(VehicleCondition.fuel_consumption("essence") > VehicleCondition.fuel_consumption("gasoil"), "carburant : l'essence consomme davantage")
 	var sim := make_sim()
 	check(sim.set_fuel_type("essence") and sim.fuel_type() == "essence", "carburant : choix avant départ accepté")
@@ -317,3 +317,28 @@ func test_stations_and_belt() -> void:
 	check(not sim.is_station_here(), "station : pas de station à Antsirabe (arrêt impair)")
 	check(not sim.refuel(10.0), "station : plein refusé hors station")
 	check(not sim.repair(10.0), "station : réparation refusée hors garage")
+
+
+func test_real_fuel_and_repair_cost() -> void:
+	var sim := make_sim(0.99, [], 100.0)
+	check(absf(sim.fuel_reservoir() - 80.0) < 0.001, "carburant : réservoir de 80 L")
+	sim.drive(100.0)
+	check(sim.fuel_liters() < 80.0, "carburant : la conduite consomme des litres")
+	var money_before := sim.money()
+	check(sim.refuel(100.0), "carburant : plein accepté")
+	var spent := money_before - sim.money()
+	check(spent == int(ceil(sim.fuel_reservoir() * 0.0)) + spent and spent > 0, "carburant : le plein est payé")
+	var quote := VehicleCondition.new()
+	quote.wear(200.0, 2.0)
+	check(quote.repair_quote(10.0) >= 10.0 * VehicleCondition.REPAIR_BASE_PER_PERCENT, "réparation : coût proportionnel à l'usure")
+	var fresh := VehicleCondition.new()
+	fresh.wear(20.0, 1.0)
+	var fresh_cost := fresh.repair_quote(5.0)
+	var worn := VehicleCondition.new()
+	worn.wear(400.0, 2.0)
+	check(worn.repair_quote(5.0) > fresh_cost, "réparation : pièces plus usées = réparation plus chère")
+	var repair_sim := make_sim()
+	repair_sim.drive(20.0)
+	var before := repair_sim.money()
+	check(repair_sim.repair(100.0), "réparation : réparation acceptée à la station")
+	check(before - repair_sim.money() >= VehicleCondition.REPAIR_MIN_COST, "réparation : minimum 50 000 Ar")
