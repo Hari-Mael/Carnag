@@ -16,7 +16,9 @@ var _current_step: int = 0
 var _segment_progress_km: float = 0.0
 var _money: int = GameData.STARTING_ARIARY
 var _fuel: float = GameData.GAUGE_MAX
-var _health: float = GameData.GAUGE_MAX
+var _condition := VehicleCondition.new()
+var _fuel_type: String = "gasoil"
+var _start_hour: float = 9.0
 var _journey_time: float = 0.0
 var _under_repair: bool = false
 var _repair_remaining: float = 0.0
@@ -83,7 +85,47 @@ func fuel() -> float:
 
 
 func health() -> float:
-	return _health
+	return _condition.average()
+
+
+func part(part_name: String) -> float:
+	return _condition.part(part_name)
+
+
+func parts() -> Dictionary:
+	return _condition.parts()
+
+
+func fuel_type() -> String:
+	return _fuel_type
+
+
+func start_hour() -> float:
+	return _start_hour
+
+
+func clock_hour() -> float:
+	return fmod(_start_hour + _journey_time, 24.0)
+
+
+func can_change_departure() -> bool:
+	return not _has_departed and _current_step == 0 and _reservations.is_empty() and not _game_over
+
+
+func set_start_hour(hour: float) -> bool:
+	if not can_change_departure():
+		return false
+	_start_hour = hour
+	log_message.emit("Heure de départ : %02dh00." % int(hour))
+	return true
+
+
+func set_fuel_type(fuel_type_id: String) -> bool:
+	if not can_change_departure() or not VehicleCondition.FUEL_TYPES.has(fuel_type_id):
+		return false
+	_fuel_type = fuel_type_id
+	log_message.emit("Carburant : %s." % VehicleCondition.fuel_label(fuel_type_id))
+	return true
 
 
 func journey_time() -> float:
@@ -212,7 +254,7 @@ func select_circuit(circuit_id: String) -> bool:
 	_segment_progress_km = 0.0
 	_money = GameData.STARTING_ARIARY
 	_fuel = GameData.GAUGE_MAX
-	_health = GameData.GAUGE_MAX
+	_condition = VehicleCondition.new()
 	_journey_time = 0.0
 	_under_repair = false
 	_repair_remaining = 0.0
@@ -276,15 +318,15 @@ func drive(distance_km: float) -> void:
 	var condition: Dictionary = GameData.road_condition(String(c[_current_step]["condition"]))
 	var weather := current_weather()
 	var fuel_factor: float = float(condition["fuel"]) * float(_vehicle["fuel"]) * float(weather["fuel"])
-	_fuel = clampf(_fuel - km_driven * 0.05 * fuel_factor, 0.0, GameData.GAUGE_MAX)
-	_health = clampf(_health - km_driven * 0.02 * float(condition["damage"]), 0.0, GameData.GAUGE_MAX)
+	_fuel = clampf(_fuel - km_driven * 0.05 * fuel_factor * VehicleCondition.fuel_consumption(_fuel_type), 0.0, GameData.GAUGE_MAX)
+	_condition.wear(km_driven, float(condition["damage"]))
 	var hours := km_driven / _effective_speed()
 	_journey_time += hours
 	_driver.add_driving_hours(hours)
 	_segment_progress_km += km_driven
 	_simulate_encounter()
 	_check_breakdown()
-	if _fuel <= 0.0 or _health <= 0.0:
+	if _fuel <= 0.0 or health() <= 0.0:
 		_game_over = true
 		log_message.emit("Game Over !")
 		game_over.emit()
@@ -294,7 +336,7 @@ func refuel(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
 		return false
 	var amount := minf(percent, GameData.GAUGE_MAX - _fuel)
-	var cost: int = int(ceil(amount * GameData.FUEL_PRICE_PER_PERCENT))
+	var cost: int = int(ceil(amount * VehicleCondition.fuel_price_per_percent(_fuel_type)))
 	if amount <= 0.0 or cost > _money:
 		log_message.emit("Tsy azo atao ny fameno solika.")
 		return false
@@ -307,12 +349,12 @@ func refuel(percent: float) -> bool:
 func repair(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
 		return false
-	var amount := minf(percent, GameData.GAUGE_MAX - _health)
+	var amount := minf(percent, _condition.missing_percent())
 	var cost: int = int(ceil(amount * GameData.REPAIR_PRICE_PER_PERCENT))
 	if amount <= 0.0 or cost > _money:
 		log_message.emit("Tsy azo atao ny fanamboarana.")
 		return false
-	_health = clampf(_health + amount, 0.0, GameData.GAUGE_MAX)
+	_condition.repair(amount)
 	_money -= cost
 	_journey_time += amount / GameData.REPAIR_SPEED_PERCENT_PER_HOUR
 	log_message.emit("Fanamboarana : %.1f %% (%d Ar)." % [amount, cost])
@@ -370,12 +412,12 @@ func advance_repair(hours: float) -> void:
 	if _repair_remaining <= 0.0:
 		_under_repair = false
 		_repair_remaining = 0.0
-		_health = clampf(_health + GameData.REPAIR_RECOVERY_PERCENT, 0.0, GameData.GAUGE_MAX)
+		_condition.repair(GameData.REPAIR_RECOVERY_PERCENT)
 		log_message.emit("Vita ny fanamboarana ; afaka mandeha indray ny fiara.")
 
 
 func log_status() -> void:
-	log_message.emit("Ariary : %d | Solika : %.1f %% | Fiara : %.1f %% | Mpandeha : %d/%d" % [_money, _fuel, _health, _reservations.size(), capacity()])
+	log_message.emit("Ariary : %d | Solika : %.1f %% | Fiara : %.1f %% | Mpandeha : %d/%d" % [_money, _fuel, health(), _reservations.size(), capacity()])
 
 
 func _weather_chances(region: Dictionary) -> Dictionary:
@@ -419,7 +461,7 @@ func _check_breakdown() -> void:
 	if _game_over:
 		return
 	var chance: float = minf(1.0, GameData.BREAKDOWN_CHANCE * float(current_weather()["breakdown"]))
-	if _health < GameData.BREAKDOWN_HEALTH_THRESHOLD and _rng.randf() < chance:
+	if health() < GameData.BREAKDOWN_HEALTH_THRESHOLD and _rng.randf() < chance:
 		_repair_remaining = _rng.randf_range(3.0, 24.0)
 		_under_repair = true
 		log_message.emit("Simba ny fiara ! Fotoana fanamboarana : %.1f h." % _repair_remaining)

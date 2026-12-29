@@ -7,6 +7,8 @@ var _failures: int = 0
 func _init() -> void:
 	test_regions()
 	test_driver_rules()
+	test_vehicle_condition()
+	test_fuel_and_departure()
 	test_security()
 	test_catalogue()
 	test_progression()
@@ -272,3 +274,33 @@ func test_driver_rules() -> void:
 	check(sim.meal_due() or sim.pause_due(), "simulation : une pause ou un repas est dû après une longue conduite")
 	check(not sim.can_drive(), "simulation : conduite bloquée quand une pause est due")
 	check(sim.take_pause() and sim.can_drive(), "simulation : la pause débloque la conduite")
+
+
+func test_vehicle_condition() -> void:
+	var condition := VehicleCondition.new()
+	check(absf(condition.average() - 100.0) < 0.001, "pièces : état neuf à 100 %")
+	condition.wear(100.0, 1.0)
+	check(condition.part("Moteur") < 100.0 and condition.part("Huile") < condition.part("Moteur"), "pièces : l'usure touche toutes les pièces, l'huile plus vite")
+	var worst_before := condition.worst_part()
+	var before := condition.part(worst_before)
+	var repaired := condition.repair(10.0)
+	check(absf(repaired - 10.0) < 0.001, "pièces : la réparation utilise tout le montant")
+	check(condition.part(worst_before) > before, "pièces : la réparation touche la pièce la plus usée")
+	var rough := VehicleCondition.new()
+	rough.wear(100.0, 3.0)
+	var smooth := VehicleCondition.new()
+	smooth.wear(100.0, 1.0)
+	check(rough.part("Suspension") < smooth.part("Suspension"), "pièces : la route abîmée use plus la suspension")
+	check(rough.part("Moteur") == smooth.part("Moteur"), "pièces : le moteur n'est pas touché par l'état de la route")
+
+
+func test_fuel_and_departure() -> void:
+	check(VehicleCondition.fuel_price_per_percent("essence") > VehicleCondition.fuel_price_per_percent("gasoil"), "carburant : l'essence est plus chère")
+	check(VehicleCondition.fuel_consumption("essence") > VehicleCondition.fuel_consumption("gasoil"), "carburant : l'essence consomme davantage")
+	var sim := make_sim()
+	check(sim.set_fuel_type("essence") and sim.fuel_type() == "essence", "carburant : choix avant départ accepté")
+	check(not sim.set_fuel_type("inconnu"), "carburant : type inconnu refusé")
+	check(sim.set_start_hour(13.0) and absf(sim.clock_hour() - 13.0) < 0.001, "départ : l'heure choisie est l'heure de départ")
+	sim.drive(170.0)
+	check(not sim.set_start_hour(7.0), "départ : heure figée après le départ")
+	check(absf(sim.clock_hour() - fmod(13.0 + sim.journey_time(), 24.0)) < 0.001, "départ : l'heure avance avec le trajet")

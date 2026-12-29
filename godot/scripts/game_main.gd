@@ -14,7 +14,6 @@ const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
 const DEFAULT_MONTH := 12
 const GROUND_COLOR := Color(0.42, 0.72, 0.34)
-const DEPART_HEURE := 9.0
 
 var _sim: TaxiSimulation
 var _rng := RandomNumberGenerator.new()
@@ -41,6 +40,8 @@ var _circuit_picker: OptionButton
 var _station_picker: OptionButton
 var _station_ids: Array = []
 var _station_sign: Label3D
+var _departure_picker: OptionButton
+var _fuel_picker: OptionButton
 var _booking: BookingPanel
 var _map: RouteMap
 var _map_layer: Control
@@ -116,7 +117,7 @@ func _compute_total_km() -> float:
 func _build_environment() -> void:
 	_sky = Sky3D.new()
 	_sky.game_time_enabled = false
-	_sky.current_time = DEPART_HEURE
+	_sky.current_time = _sim.clock_hour()
 	_sky.fog_enabled = false
 	add_child(_sky)
 	_environment = _sky.environment
@@ -216,7 +217,7 @@ func _build_hud() -> void:
 		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
 	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
 	panel.add_child(_vehicle_picker)
-	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver"]:
+	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "parts"]:
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 16)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -224,8 +225,13 @@ func _build_hud() -> void:
 		panel.add_child(label)
 		_labels[key] = label
 
+	_labels["parts"].add_theme_font_size_override("font_size", 13)
+	_labels["parts"].custom_minimum_size = Vector2(470.0, 0.0)
+	_labels["parts"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_journal = Label.new()
-	_journal.position = Vector2(16.0, 380.0)
+	_journal.position = Vector2(16.0, 520.0)
+	_journal.custom_minimum_size = Vector2(470.0, 0.0)
+	_journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_journal.add_theme_font_size_override("font_size", 14)
 	_journal.add_theme_color_override("font_outline_color", Color.BLACK)
 	_journal.add_theme_constant_override("outline_size", 4)
@@ -282,6 +288,16 @@ func _build_hud() -> void:
 	_add_button(actions, "Arriver", func() -> void: _on_arrive_pressed())
 	_add_button(actions, "Plein", func() -> void: _sim.refuel(100.0))
 	_add_button(actions, "Réparer", func() -> void: _sim.repair(100.0))
+	_departure_picker = OptionButton.new()
+	for hour in [7, 9, 11, 13, 15, 17]:
+		_departure_picker.add_item("Départ %02dh00" % hour)
+	_departure_picker.item_selected.connect(_on_departure_selected)
+	panel.add_child(_departure_picker)
+	_fuel_picker = OptionButton.new()
+	for fuel_type in VehicleCondition.fuel_types():
+		_fuel_picker.add_item(VehicleCondition.fuel_label(String(fuel_type)))
+	_fuel_picker.item_selected.connect(_on_fuel_selected)
+	panel.add_child(_fuel_picker)
 	_add_button(actions, "Repas 1 h", func() -> void: _on_meal_pressed())
 	_add_button(actions, "Pause 15 min", func() -> void: _on_pause_pressed())
 	_add_button(actions, "Chauffeur", func() -> void: _on_driver_pressed())
@@ -367,6 +383,25 @@ func _on_arrive_pressed() -> void:
 		_booking.refresh()
 
 
+func _on_departure_selected(index: int) -> void:
+	var hour: float = [7.0, 9.0, 11.0, 13.0, 15.0, 17.0][index]
+	if not _sim.set_start_hour(hour):
+		_departure_picker.select(_departure_index_of(_sim.start_hour()))
+		return
+	_sky.current_time = _sim.clock_hour()
+
+
+func _departure_index_of(hour: float) -> int:
+	var hours: Array = [7.0, 9.0, 11.0, 13.0, 15.0, 17.0]
+	return maxi(0, hours.find(hour))
+
+
+func _on_fuel_selected(index: int) -> void:
+	var fuel_types: Array = VehicleCondition.fuel_types()
+	if not _sim.set_fuel_type(String(fuel_types[index])):
+		_fuel_picker.select(maxi(0, fuel_types.find(_sim.fuel_type())))
+
+
 func _on_meal_pressed() -> void:
 	if _speed_kmh > 0.0:
 		_sim.log_message.emit("Arrête le bus pour le repas.")
@@ -428,7 +463,7 @@ func _apply_weather_visuals() -> void:
 
 func _sync_visuals() -> void:
 	_bus.position.z = -_sim.progress_fraction() * _total_km * KM_TO_WORLD
-	_sky.current_time = fmod(DEPART_HEURE + _sim.journey_time(), 24.0)
+	_sky.current_time = _sim.clock_hour()
 	_apply_weather_visuals()
 	_interior.update_passengers(_sim.reservations().size())
 	_interior.update_dashboard(_speed_kmh, _sim.fuel(), _sim.health())
@@ -448,6 +483,9 @@ func _sync_visuals() -> void:
 		alerte = "  ⚠ REPAS OBLIGATOIRE"
 	elif _sim.pause_due():
 		alerte = "  ⚠ PAUSE OBLIGATOIRE"
+	_labels["parts"].text = "Moteur %.0f · Huile %.0f · Freins %.0f · Pneus %.0f\nBatterie %.0f · Refroid. %.0f · Embrayage %.0f · Suspension %.0f" % [
+		_sim.part("Moteur"), _sim.part("Huile"), _sim.part("Freins"), _sim.part("Pneus"),
+		_sim.part("Batterie"), _sim.part("Refroidissement"), _sim.part("Embrayage"), _sim.part("Suspension")]
 	_labels["driver"].text = "Chauffeur %d · fatigue %.0f %% · repas dans %s · pause dans %s%s" % [
 		_sim.driver_index() + 1, _sim.driver_fatigue(),
 		_format_minutes(_sim.minutes_until_meal()), _format_minutes(_sim.minutes_until_pause()), alerte]
