@@ -9,6 +9,7 @@ func _init() -> void:
 	test_driver_rules()
 	test_vehicle_condition()
 	test_fuel_and_departure()
+	test_stations_and_belt()
 	test_security()
 	test_catalogue()
 	test_progression()
@@ -304,3 +305,15 @@ func test_fuel_and_departure() -> void:
 	sim.drive(170.0)
 	check(not sim.set_start_hour(7.0), "départ : heure figée après le départ")
 	check(absf(sim.clock_hour() - fmod(13.0 + sim.journey_time(), 24.0)) < 0.001, "départ : l'heure avance avec le trajet")
+
+
+func test_stations_and_belt() -> void:
+	var sim := make_sim()
+	check(sim.is_station_here(), "station : station disponible au départ")
+	check(sim.toggle_belt() and sim.belt_fastened(), "ceinture : mise")
+	check(not sim.toggle_belt() and not sim.belt_fastened(), "ceinture : retirée")
+	sim.drive(170.0)
+	sim.arrive()
+	check(not sim.is_station_here(), "station : pas de station à Antsirabe (arrêt impair)")
+	check(not sim.refuel(10.0), "station : plein refusé hors station")
+	check(not sim.repair(10.0), "station : réparation refusée hors garage")

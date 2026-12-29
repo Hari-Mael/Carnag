@@ -19,6 +19,7 @@ var _fuel: float = GameData.GAUGE_MAX
 var _condition := VehicleCondition.new()
 var _fuel_type: String = "gasoil"
 var _start_hour: float = 9.0
+var _belt_fastened: bool = false
 var _journey_time: float = 0.0
 var _under_repair: bool = false
 var _repair_remaining: float = 0.0
@@ -106,6 +107,20 @@ func start_hour() -> float:
 
 func clock_hour() -> float:
 	return fmod(_start_hour + _journey_time, 24.0)
+
+
+func belt_fastened() -> bool:
+	return _belt_fastened
+
+
+func toggle_belt() -> bool:
+	_belt_fastened = not _belt_fastened
+	log_message.emit("Ceinture mise." if _belt_fastened else "⚠️ Ceinture enlevée !")
+	return _belt_fastened
+
+
+func is_station_here() -> bool:
+	return _current_step % 2 == 0 and not is_journey_completed()
 
 
 func can_change_departure() -> bool:
@@ -335,6 +350,9 @@ func drive(distance_km: float) -> void:
 func refuel(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
 		return false
+	if not is_station_here():
+		log_message.emit("Pas de station ici. Stations toutes les 2 régions.")
+		return false
 	var amount := minf(percent, GameData.GAUGE_MAX - _fuel)
 	var cost: int = int(ceil(amount * VehicleCondition.fuel_price_per_percent(_fuel_type)))
 	if amount <= 0.0 or cost > _money:
@@ -348,6 +366,9 @@ func refuel(percent: float) -> bool:
 
 func repair(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
+		return false
+	if not is_station_here():
+		log_message.emit("Pas de garage ici. Garages toutes les 2 régions.")
 		return false
 	var amount := minf(percent, _condition.missing_percent())
 	var cost: int = int(ceil(amount * GameData.REPAIR_PRICE_PER_PERCENT))

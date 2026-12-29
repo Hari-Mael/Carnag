@@ -25,7 +25,10 @@ var _environment: Environment
 var _sky: Sky3D
 var _weather_fx: WeatherFx
 var _steering_hud: SteeringWheelHud
-var _cockpit_view := false
+var _view := 0
+var _horn: AudioStreamPlayer
+const VIEW_NAMES := ["Poursuite", "Cockpit", "Côté gauche", "Côté droit", "Drone"]
+const VIEW_OFFSETS := [Vector3(0.0, 3.5, 9.0), Vector3(0.0, 1.9, 0.6), Vector3(-3.4, 1.8, 2.0), Vector3(3.4, 1.8, 2.0), Vector3(0.0, 16.0, 8.0)]
 var _speed_kmh := 0.0
 var _vehicle_speed_factor := 1.0
 var _throttle := false
@@ -102,11 +105,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	var offset: Vector3 = COCKPIT_OFFSET if _cockpit_view else CHASE_OFFSET
+	var offset: Vector3 = VIEW_OFFSETS[_view]
 	_camera.global_position = _bus.global_transform * offset
 	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
 	_weather_fx.follow(_bus.global_position)
-	_steering_hud.visible = not _cockpit_view
+	_steering_hud.visible = _view != 1
 
 
 func _compute_total_km() -> float:
@@ -217,7 +220,7 @@ func _build_hud() -> void:
 		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
 	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
 	panel.add_child(_vehicle_picker)
-	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "parts"]:
+	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "parts", "station", "belt"]:
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 16)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -228,8 +231,11 @@ func _build_hud() -> void:
 	_labels["parts"].add_theme_font_size_override("font_size", 13)
 	_labels["parts"].custom_minimum_size = Vector2(470.0, 0.0)
 	_labels["parts"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_horn = AudioStreamPlayer.new()
+	_horn.stream = _make_horn_stream()
+	add_child(_horn)
 	_journal = Label.new()
-	_journal.position = Vector2(16.0, 520.0)
+	_journal.position = Vector2(16.0, 545.0)
 	_journal.custom_minimum_size = Vector2(470.0, 0.0)
 	_journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_journal.add_theme_font_size_override("font_size", 14)
@@ -286,8 +292,8 @@ func _build_hud() -> void:
 	actions.offset_right = -16.0
 	layer.add_child(actions)
 	_add_button(actions, "Arriver", func() -> void: _on_arrive_pressed())
-	_add_button(actions, "Plein", func() -> void: _sim.refuel(100.0))
-	_add_button(actions, "Réparer", func() -> void: _sim.repair(100.0))
+	_add_button(actions, "Plein", func() -> void: _on_refuel_pressed())
+	_add_button(actions, "Réparer", func() -> void: _on_repair_pressed())
 	_departure_picker = OptionButton.new()
 	for hour in [7, 9, 11, 13, 15, 17]:
 		_departure_picker.add_item("Départ %02dh00" % hour)
@@ -301,7 +307,9 @@ func _build_hud() -> void:
 	_add_button(actions, "Repas 1 h", func() -> void: _on_meal_pressed())
 	_add_button(actions, "Pause 15 min", func() -> void: _on_pause_pressed())
 	_add_button(actions, "Chauffeur", func() -> void: _on_driver_pressed())
-	_add_button(actions, "Vue", func() -> void: _cockpit_view = not _cockpit_view)
+	_add_button(actions, "Vue", func() -> void: _on_view_pressed())
+	_add_button(actions, "Ceinture", func() -> void: _sim.toggle_belt())
+	_add_button(actions, "Klaxon", func() -> void: _on_horn_pressed())
 	_add_button(actions, "Réserver", func() -> void: _booking.visible = not _booking.visible)
 	_add_button(actions, "Carte", func() -> void: _toggle_map())
 
@@ -402,6 +410,33 @@ func _on_fuel_selected(index: int) -> void:
 		_fuel_picker.select(maxi(0, fuel_types.find(_sim.fuel_type())))
 
 
+func _on_view_pressed() -> void:
+	_view = (_view + 1) % VIEW_NAMES.size()
+	_sim.log_message.emit("Vue : %s." % VIEW_NAMES[_view])
+
+
+func _on_horn_pressed() -> void:
+	_horn.play()
+	_sim.log_message.emit("📯 POOON !")
+
+
+func _make_horn_stream() -> AudioStreamWAV:
+	var rate := 22050
+	var count := int(rate * 0.6)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for index in range(count):
+		var time := float(index) / float(rate)
+		var fade := 1.0 - float(index) / float(count)
+		var sample := (sin(TAU * 392.0 * time) + sin(TAU * 494.0 * time)) * 0.25 * fade
+		data.encode_s16(index * 2, int(clampf(sample, -1.0, 1.0) * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = data
+	return stream
+
+
 func _on_meal_pressed() -> void:
 	if _speed_kmh > 0.0:
 		_sim.log_message.emit("Arrête le bus pour le repas.")
@@ -426,6 +461,20 @@ func _on_driver_pressed() -> void:
 func _format_minutes(minutes: float) -> String:
 	var total := int(ceil(minutes))
 	return "%dh%02d" % [total / 60, total % 60]
+
+
+func _on_refuel_pressed() -> void:
+	if _speed_kmh > 0.0:
+		_sim.log_message.emit("Arrête-toi dans une station pour le plein.")
+		return
+	_sim.refuel(100.0)
+
+
+func _on_repair_pressed() -> void:
+	if _speed_kmh > 0.0:
+		_sim.log_message.emit("Arrête-toi au garage pour réparer.")
+		return
+	_sim.repair(100.0)
 
 
 func _on_vehicle_selected(index: int) -> void:
@@ -486,6 +535,11 @@ func _sync_visuals() -> void:
 	_labels["parts"].text = "Moteur %.0f · Huile %.0f · Freins %.0f · Pneus %.0f\nBatterie %.0f · Refroid. %.0f · Embrayage %.0f · Suspension %.0f" % [
 		_sim.part("Moteur"), _sim.part("Huile"), _sim.part("Freins"), _sim.part("Pneus"),
 		_sim.part("Batterie"), _sim.part("Refroidissement"), _sim.part("Embrayage"), _sim.part("Suspension")]
+	_labels["station"].text = "Station ici : oui" if _sim.is_station_here() else "Station ici : non (stations toutes les 2 régions)"
+	var belt_warning := _sim.belt_fastened() or _speed_kmh < 30.0
+	_labels["belt"].text = "Ceinture : mise" if _sim.belt_fastened() else "Ceinture : non mise"
+	if not belt_warning:
+		_labels["belt"].text += "  ⚠ ATTACHE-TOI !"
 	_labels["driver"].text = "Chauffeur %d · fatigue %.0f %% · repas dans %s · pause dans %s%s" % [
 		_sim.driver_index() + 1, _sim.driver_fatigue(),
 		_format_minutes(_sim.minutes_until_meal()), _format_minutes(_sim.minutes_until_pause()), alerte]
