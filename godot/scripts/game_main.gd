@@ -216,7 +216,7 @@ func _build_hud() -> void:
 		_vehicle_picker.add_item("%s (%d places)" % [String(vehicle["name"]), int(vehicle["capacity"])])
 	_vehicle_picker.item_selected.connect(_on_vehicle_selected)
 	panel.add_child(_vehicle_picker)
-	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month"]:
+	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver"]:
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 16)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -282,6 +282,9 @@ func _build_hud() -> void:
 	_add_button(actions, "Arriver", func() -> void: _on_arrive_pressed())
 	_add_button(actions, "Plein", func() -> void: _sim.refuel(100.0))
 	_add_button(actions, "Réparer", func() -> void: _sim.repair(100.0))
+	_add_button(actions, "Repas 1 h", func() -> void: _on_meal_pressed())
+	_add_button(actions, "Pause 15 min", func() -> void: _on_pause_pressed())
+	_add_button(actions, "Chauffeur", func() -> void: _on_driver_pressed())
 	_add_button(actions, "Vue", func() -> void: _cockpit_view = not _cockpit_view)
 	_add_button(actions, "Réserver", func() -> void: _booking.visible = not _booking.visible)
 	_add_button(actions, "Carte", func() -> void: _toggle_map())
@@ -364,6 +367,32 @@ func _on_arrive_pressed() -> void:
 		_booking.refresh()
 
 
+func _on_meal_pressed() -> void:
+	if _speed_kmh > 0.0:
+		_sim.log_message.emit("Arrête le bus pour le repas.")
+		return
+	_sim.take_meal()
+
+
+func _on_pause_pressed() -> void:
+	if _speed_kmh > 0.0:
+		_sim.log_message.emit("Arrête le bus pour la pause.")
+		return
+	_sim.take_pause()
+
+
+func _on_driver_pressed() -> void:
+	if _speed_kmh > 0.0:
+		_sim.log_message.emit("Arrête le bus pour changer de chauffeur.")
+		return
+	_sim.change_driver()
+
+
+func _format_minutes(minutes: float) -> String:
+	var total := int(ceil(minutes))
+	return "%dh%02d" % [total / 60, total % 60]
+
+
 func _on_vehicle_selected(index: int) -> void:
 	var vehicles: Array = GameData.vehicles()
 	if _sim.select_vehicle(vehicles[index]):
@@ -414,6 +443,14 @@ func _sync_visuals() -> void:
 	_labels["speed"].text = "Vitesse : %d km/h" % int(_speed_kmh)
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]
 	_labels["month"].text = "Mois du voyage : %d" % _sim.month()
+	var alerte := ""
+	if _sim.meal_due():
+		alerte = "  ⚠ REPAS OBLIGATOIRE"
+	elif _sim.pause_due():
+		alerte = "  ⚠ PAUSE OBLIGATOIRE"
+	_labels["driver"].text = "Chauffeur %d · fatigue %.0f %% · repas dans %s · pause dans %s%s" % [
+		_sim.driver_index() + 1, _sim.driver_fatigue(),
+		_format_minutes(_sim.minutes_until_meal()), _format_minutes(_sim.minutes_until_pause()), alerte]
 
 
 func _on_log_message(message: String) -> void:
