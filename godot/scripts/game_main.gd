@@ -14,6 +14,7 @@ const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
 const DEFAULT_MONTH := 12
 const GROUND_COLOR := Color(0.42, 0.72, 0.34)
+const DEPART_HEURE := 9.0
 
 var _sim: TaxiSimulation
 var _rng := RandomNumberGenerator.new()
@@ -22,6 +23,7 @@ var _bus: CharacterBody3D
 var _interior: BusInterior
 var _camera: Camera3D
 var _environment: Environment
+var _sky: Sky3D
 var _weather_fx: WeatherFx
 var _steering_hud: SteeringWheelHud
 var _cockpit_view := false
@@ -112,29 +114,12 @@ func _compute_total_km() -> float:
 
 
 func _build_environment() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	add_child(sun)
-
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.22, 0.52, 0.9)
-	sky_material.sky_horizon_color = Color(0.7, 0.87, 1.0)
-	sky_material.ground_horizon_color = Color(0.55, 0.75, 0.5)
-	sky_material.ground_bottom_color = Color(0.3, 0.5, 0.25)
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-
-	_environment = Environment.new()
-	_environment.background_mode = Environment.BG_SKY
-	_environment.sky = sky
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_environment.ambient_light_energy = 0.8
-	var world_environment := WorldEnvironment.new()
-	world_environment.environment = _environment
-	add_child(world_environment)
-
+	_sky = Sky3D.new()
+	_sky.game_time_enabled = false
+	_sky.current_time = DEPART_HEURE
+	_sky.fog_enabled = false
+	add_child(_sky)
+	_environment = _sky.environment
 	_weather_fx = WeatherFx.new()
 	add_child(_weather_fx)
 	_weather_fx.setup(_environment)
@@ -142,7 +127,8 @@ func _build_environment() -> void:
 
 func _build_world() -> void:
 	var road_length := _total_km * KM_TO_WORLD
-	_add_solid_box(Vector3(500.0, 1.0, road_length + 260.0), Vector3(0.0, -0.5, -road_length * 0.5), GROUND_COLOR)
+	var ground := _add_solid_box(Vector3(500.0, 1.0, road_length + 260.0), Vector3(0.0, -0.5, -road_length * 0.5), GROUND_COLOR)
+	(ground.material_override as StandardMaterial3D).uv1_scale = Vector3(500.0 / 6.0, (road_length + 260.0) / 6.0, 1.0)
 	var road := RoadBuilder.new()
 	_world.add_child(road)
 	road.build(road_length)
@@ -413,6 +399,7 @@ func _apply_weather_visuals() -> void:
 
 func _sync_visuals() -> void:
 	_bus.position.z = -_sim.progress_fraction() * _total_km * KM_TO_WORLD
+	_sky.current_time = fmod(DEPART_HEURE + _sim.journey_time(), 24.0)
 	_apply_weather_visuals()
 	_interior.update_passengers(_sim.reservations().size())
 	_interior.update_dashboard(_speed_kmh, _sim.fuel(), _sim.health())
@@ -444,14 +431,14 @@ func _on_journey_completed() -> void:
 	_speed_kmh = 0.0
 
 
-func _add_solid_box(size: Vector3, pos: Vector3, color: Color) -> void:
+func _add_solid_box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
 	var body := StaticBody3D.new()
 	body.position = pos
 	var mesh_instance := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
 	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(color)
+	mesh_instance.material_override = SurfaceTextures.grass()
 	body.add_child(mesh_instance)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -459,6 +446,7 @@ func _add_solid_box(size: Vector3, pos: Vector3, color: Color) -> void:
 	collision.shape = shape
 	body.add_child(collision)
 	_world.add_child(body)
+	return mesh_instance
 
 
 func _material(color: Color) -> StandardMaterial3D:
