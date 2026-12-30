@@ -22,8 +22,7 @@ func build(length: float) -> void:
 	for side in [-1.0, 1.0]:
 		var sidewalk_x: float = side * (ROAD_WIDTH * 0.5 + SIDEWALK_WIDTH * 0.5)
 		var walk := _add_box(Vector3(SIDEWALK_WIDTH, SIDEWALK_HEIGHT, extended), Vector3(sidewalk_x, SIDEWALK_HEIGHT * 0.5, -length * 0.5), SIDEWALK_COLOR)
-		walk.material_override = SurfaceTextures.concrete()
-		(walk.material_override as StandardMaterial3D).uv1_scale = Vector3(1.0, extended / 6.0, 1.0)
+		walk.material_override = WorldKit.textured("paving", Color("a7a29a"), 2.4)
 	_build_center_dashes(length)
 	_build_curbs(length)
 

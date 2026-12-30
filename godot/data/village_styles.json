@@ -1,0 +1,428 @@
+{
+ "analamanga": {
+  "walls": "brick",
+  "wall_color": "a94f34",
+  "roof": "tile",
+  "roof_color": "8e3b2a",
+  "floors": 2,
+  "features": [
+   "veranda",
+   "tamboho"
+  ],
+  "trees": [
+   "eucalyptus",
+   "round"
+  ],
+  "ground": "a8643f",
+  "basis": "documented",
+  "note": "Trano gasy : terre ou brique, étage et véranda"
+ },
+ "vakinankaratra": {
+  "walls": "brick",
+  "wall_color": "a94f34",
+  "roof": "tile",
+  "roof_color": "7c3326",
+  "floors": 2,
+  "features": [
+   "veranda",
+   "tamboho"
+  ],
+  "trees": [
+   "eucalyptus",
+   "round"
+  ],
+  "ground": "a8643f",
+  "basis": "documented",
+  "note": "Trano gasy des Hautes Terres"
+ },
+ "itasy": {
+  "walls": "brick",
+  "wall_color": "a94f34",
+  "roof": "thatch",
+  "roof_color": "8a7040",
+  "floors": 2,
+  "features": [
+   "veranda",
+   "tamboho"
+  ],
+  "trees": [
+   "eucalyptus",
+   "round"
+  ],
+  "ground": "a8643f",
+  "basis": "approximation",
+  "note": "Assimilée aux Hautes Terres"
+ },
+ "bongolava": {
+  "walls": "brick",
+  "wall_color": "a94f34",
+  "roof": "thatch",
+  "roof_color": "8a7040",
+  "floors": 2,
+  "features": [
+   "veranda",
+   "tamboho",
+   "zebu"
+  ],
+  "trees": [
+   "eucalyptus",
+   "round"
+  ],
+  "ground": "a8643f",
+  "basis": "approximation",
+  "note": "Assimilée aux Hautes Terres"
+ },
+ "haute-matsiatra": {
+  "walls": "brick",
+  "wall_color": "a94f34",
+  "roof": "tile",
+  "roof_color": "96452f",
+  "floors": 2,
+  "features": [
+   "veranda",
+   "tamboho"
+  ],
+  "trees": [
+   "eucalyptus",
+   "round"
+  ],
+  "ground": "a8643f",
+  "basis": "documented",
+  "note": "Architecture betsileo en terre rouge"
+ },
+ "amoron-i-mania": {
+  "walls": "planks",
+  "wall_color": "6b4329",
+  "roof": "shingle",
+  "roof_color": "5a4332",
+  "floors": 2,
+  "features": [
+   "veranda"
+  ],
+  "trees": [
+   "eucalyptus",
+   "round"
+  ],
+  "ground": "8f6a45",
+  "basis": "documented",
+  "note": "Maisons en bois zafimaniry, mêlées à la brique"
+ },
+ "ihorombe": {
+  "walls": "earth",
+  "wall_color": "b06a43",
+  "roof": "thatch",
+  "roof_color": "96793f",
+  "floors": 1,
+  "features": [
+   "zebu"
+  ],
+  "trees": [
+   "round"
+  ],
+  "ground": "c09355",
+  "basis": "approximation",
+  "note": "Cases en terre, pays d'élevage"
+ },
+ "alaotra-mangoro": {
+  "walls": "planks",
+  "wall_color": "8a6a45",
+  "roof": "thatch",
+  "roof_color": "8a7446",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "eucalyptus"
+  ],
+  "ground": "7d8a45",
+  "basis": "approximation",
+  "note": "Transition entre Hautes Terres et côte Est"
+ },
+ "atsinanana": {
+  "walls": "falafa",
+  "wall_color": "b09462",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "documented",
+  "note": "Trano falafa en ravinala sur pilotis"
+ },
+ "analanjirofo": {
+  "walls": "falafa",
+  "wall_color": "b09462",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "documented",
+  "note": "Côte Est : ravinala sur pilotis"
+ },
+ "sava": {
+  "walls": "falafa",
+  "wall_color": "b09462",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "approximation",
+  "note": "Assimilée à la côte Est"
+ },
+ "vatovavy": {
+  "walls": "bamboo",
+  "wall_color": "b9a45a",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "documented",
+  "note": "Pays tanala : bambou fendu"
+ },
+ "fitovinany": {
+  "walls": "falafa",
+  "wall_color": "b09462",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "documented",
+  "note": "Côte Sud-Est : ravinala"
+ },
+ "atsimo-atsinanana": {
+  "walls": "falafa",
+  "wall_color": "b09462",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "documented",
+  "note": "Côte Sud-Est : ravinala"
+ },
+ "diana": {
+  "walls": "raphia",
+  "wall_color": "a88a58",
+  "roof": "thatch",
+  "roof_color": "776038",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "palm",
+   "round"
+  ],
+  "ground": "b0763f",
+  "basis": "documented",
+  "note": "Nord : nervures de raphia"
+ },
+ "sofia": {
+  "walls": "raphia",
+  "wall_color": "b09560",
+  "roof": "thatch",
+  "roof_color": "857045",
+  "floors": 1,
+  "features": [
+   "palisade"
+  ],
+  "trees": [
+   "palm",
+   "round"
+  ],
+  "ground": "b58a50",
+  "basis": "documented",
+  "note": "Pays tsimihety : bois et feuilles de palmier"
+ },
+ "ambatosoa": {
+  "walls": "raphia",
+  "wall_color": "a98d5c",
+  "roof": "thatch",
+  "roof_color": "7d6a45",
+  "floors": 1,
+  "features": [
+   "stilts"
+  ],
+  "trees": [
+   "ravinala",
+   "ravinala",
+   "palm"
+  ],
+  "ground": "6f8f3f",
+  "basis": "approximation",
+  "note": "Assimilée au Nord-Est"
+ },
+ "boeny": {
+  "walls": "falafa",
+  "wall_color": "b79a66",
+  "roof": "thatch",
+  "roof_color": "8a7248",
+  "floors": 1,
+  "features": [
+   "palisade"
+  ],
+  "trees": [
+   "palm",
+   "baobab"
+  ],
+  "ground": "c49a5e",
+  "basis": "documented",
+  "note": "Ouest : bois et palmiers"
+ },
+ "betsiboka": {
+  "walls": "falafa",
+  "wall_color": "b79a66",
+  "roof": "thatch",
+  "roof_color": "8a7248",
+  "floors": 1,
+  "features": [
+   "palisade",
+   "zebu"
+  ],
+  "trees": [
+   "palm",
+   "baobab"
+  ],
+  "ground": "c49a5e",
+  "basis": "approximation",
+  "note": "Assimilée à l'Ouest"
+ },
+ "melaky": {
+  "walls": "falafa",
+  "wall_color": "b79a66",
+  "roof": "thatch",
+  "roof_color": "8a7248",
+  "floors": 1,
+  "features": [
+   "palisade"
+  ],
+  "trees": [
+   "palm",
+   "baobab"
+  ],
+  "ground": "c49a5e",
+  "basis": "approximation",
+  "note": "Assimilée à l'Ouest"
+ },
+ "menabe": {
+  "walls": "falafa",
+  "wall_color": "b79a66",
+  "roof": "thatch",
+  "roof_color": "8a7248",
+  "floors": 1,
+  "features": [
+   "palisade"
+  ],
+  "trees": [
+   "palm",
+   "baobab"
+  ],
+  "ground": "c49a5e",
+  "basis": "documented",
+  "note": "Habitat sakalava : bois et palmes"
+ },
+ "atsimo-andrefana": {
+  "walls": "reed",
+  "wall_color": "c2a863",
+  "roof": "thatch",
+  "roof_color": "a08c55",
+  "floors": 1,
+  "features": [
+   "palisade",
+   "pirogue"
+  ],
+  "trees": [
+   "baobab",
+   "spiny"
+  ],
+  "ground": "d0aa6a",
+  "basis": "documented",
+  "note": "Cases en vondro (jonc), villages palissadés"
+ },
+ "androy": {
+  "walls": "planks",
+  "wall_color": "8c7357",
+  "roof": "shingle",
+  "roof_color": "6e5a43",
+  "floors": 1,
+  "features": [
+   "cactus",
+   "tomb",
+   "zebu"
+  ],
+  "trees": [
+   "spiny",
+   "spiny",
+   "baobab"
+  ],
+  "ground": "c58552",
+  "basis": "documented",
+  "note": "Planches de fantsiholitra, enclos de raketa"
+ },
+ "anosy": {
+  "walls": "planks",
+  "wall_color": "8f6f4a",
+  "roof": "thatch",
+  "roof_color": "877043",
+  "floors": 1,
+  "features": [
+   "palisade",
+   "zebu"
+  ],
+  "trees": [
+   "ravinala",
+   "spiny"
+  ],
+  "ground": "b98c55",
+  "basis": "approximation",
+  "note": "Transition entre Androy et côte Sud-Est"
+ }
+}

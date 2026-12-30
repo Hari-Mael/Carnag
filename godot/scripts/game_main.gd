@@ -144,6 +144,7 @@ func _process(delta: float) -> void:
 	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
 	_weather_fx.follow(_bus.global_position)
 	_steering_hud.visible = _view != 1
+	_interior.visible = _view == 1
 
 
 func _compute_total_km() -> float:
@@ -162,8 +163,9 @@ func _build_environment() -> void:
 		_sky.tod.longitude = deg_to_rad(MADAGASCAR_LONGITUDE)
 		_sky.tod.utc = 3.0
 	_environment = _sky.environment
+	_environment.tonemap_exposure = 0.85
 	_sky.sky_contribution = 0.55
-	_sky.ambient_energy = 1.1
+	_sky.ambient_energy = 0.8
 	_sky.night_ambient_boost = false
 	_weather_fx = WeatherFx.new()
 	add_child(_weather_fx)
@@ -186,9 +188,18 @@ func _build_world() -> void:
 		var important := index == 0 or index == last_index or bool(city["overnight"])
 		var builder := CityBuilder.new()
 		_world.add_child(builder)
-		builder.build_city(String(city["name"]), z, important)
+		var region_name := String(city["region"])
+		var urban := important or String(Regions.by_name(region_name).get("chef_lieu", "")) == String(city["name"])
+		if urban:
+			builder.build_city(String(city["name"]), z, important)
+		else:
+			_build_village(region_name, z, String(city["name"]), 6)
 		if index == 0:
 			_station_sign = builder.build_station_sign(z + 2.0, _selected_station_name())
+		if index < last_index:
+			var next_z := -float(cities[index + 1]["km"]) * KM_TO_WORLD
+			if z - next_z > 150.0:
+				_build_village(region_name, (z + next_z) * 0.5, "%s hameau" % String(city["name"]), 3)
 		var label := Label3D.new()
 		label.text = "%s · %s" % [String(city["name"]), String(city["region"])]
 		label.pixel_size = 0.02
@@ -201,6 +212,12 @@ func _build_world() -> void:
 	var traffic := Traffic.new()
 	_world.add_child(traffic)
 	traffic.build(road_length)
+
+
+func _build_village(region_name: String, z: float, seed_text: String, houses_per_side: int) -> void:
+	var village := VillageBuilder.new()
+	_world.add_child(village)
+	village.build(region_name, z, seed_text, houses_per_side)
 
 
 func _clear_world() -> void:

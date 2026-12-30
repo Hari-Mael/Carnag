@@ -1,54 +1,33 @@
 class_name CityBuilder
 extends Node3D
 
-const FACADE_COLORS := [
-	Color(0.95, 0.88, 0.72), Color(0.88, 0.56, 0.42), Color(0.62, 0.78, 0.9),
-	Color(0.96, 0.96, 0.92), Color(0.84, 0.74, 0.52), Color(0.58, 0.74, 0.55),
-	Color(0.9, 0.72, 0.6), Color(0.7, 0.85, 0.88),
-]
-const AWNING_COLORS := [
-	Color(0.85, 0.2, 0.2), Color(0.2, 0.5, 0.85), Color(0.95, 0.75, 0.2), Color(0.2, 0.6, 0.35),
-]
-const ROOF_COLOR := Color(0.55, 0.3, 0.22)
-const WINDOW_COLOR := Color(0.2, 0.3, 0.4)
-const SHOP_GLASS := Color(0.5, 0.7, 0.8)
-const TRUNK_COLOR := Color(0.42, 0.3, 0.2)
-const CROWN_COLOR := Color(0.25, 0.55, 0.25)
-const PALM_LEAF := Color(0.2, 0.62, 0.25)
+const GLASS_TINTS := [Color("3f78b8"), Color("2f8f9c"), Color("5a6f8f"), Color("7aa7cf")]
+const WALL_TINTS := [Color("e9e2d3"), Color("d8d4cc"), Color("c9a98a"), Color("b9c4cc"), Color("efe9df")]
+const SHOP_NAMES := ["HOTELY", "ÉPICERIE", "PHARMACIE", "BOULANGERIE", "MOBILE MONEY", "QUINCAILLERIE", "COIFFURE", "BANQUE"]
 const POLE_COLOR := Color(0.3, 0.3, 0.32)
-const LAMP_COLOR := Color(1.0, 0.95, 0.7)
 const SIDEWALK_EDGE_X := 6.5
-const TREE_SPACING := 14.0
-const MODEL_DIR := "res://models/buildings/"
-const COMMERCIAL_SCALE := 8.0
-const SUBURBAN_SCALE := 6.0
-const IMPORTANT_MODELS := [
-	"building-a", "building-b", "building-c", "building-d", "building-e", "building-f", "building-g",
-	"building-h", "building-i", "building-j", "building-k", "building-l", "building-m", "building-n",
-	"building-skyscraper-a", "building-skyscraper-b", "building-skyscraper-c", "building-skyscraper-d", "building-skyscraper-e",
-]
-const VILLAGE_MODELS := [
-	"house_type01", "house_type02", "house_type03", "house_type04", "house_type05", "house_type06", "house_type07",
-	"house_type08", "house_type09", "house_type10", "house_type11", "house_type12", "house_type13", "house_type14",
-	"house_type15", "house_type16", "house_type17", "house_type18", "house_type19", "house_type20", "house_type21",
-]
+const BLOCK_SPACING := 14.0
 
 
 func build_city(city_name: String, z: float, important: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(city_name)
-	var blocks := 6 if important else 3
+	var blocks := 4 if important else 3
 	for side in [-1.0, 1.0]:
-		for _block in range(blocks):
-			_build_building(rng, side, z, important)
-		for index in range(-3, 4):
-			var tree_z := z + index * TREE_SPACING
-			if index % 2 == 0:
-				_build_palm(rng, side * SIDEWALK_EDGE_X, tree_z)
-			else:
-				_build_round_tree(rng, side * SIDEWALK_EDGE_X, tree_z)
-			_build_lamp(side * (SIDEWALK_EDGE_X + 0.8), tree_z + TREE_SPACING * 0.5)
-		_build_market_stall(rng, side, z + 18.0)
+		var paving := WorldKit.textured("paving", Color("b9b4aa"), 3.0)
+		WorldKit.box(self, Vector3(34.0, 0.05, blocks * 2 * BLOCK_SPACING + 8.0), Vector3(side * 24.4, 0.025, z), paving)
+		for index in range(-blocks, blocks):
+			var block_z := z + (index + 0.5) * BLOCK_SPACING
+			_build_block(rng, side, block_z)
+			if important and index % 2 == 0:
+				_build_tower(rng, Vector3(side * rng.randf_range(30.0, 46.0), 0.0, block_z), rng.randf_range(34.0, 62.0), 12.0)
+			WorldKit.tree(self, "cypress" if index % 2 == 0 else "palm", Vector3(side * 8.2, 0.0, block_z + 6.0), rng)
+			_build_lamp(side, block_z - 2.0)
+		_build_traffic_light(side, z + 24.0)
+		_build_sign(side, z - 18.0, "50" if side > 0.0 else "STOP")
+	_build_crosswalk(z + 27.0)
+	_build_crosswalk(z - 27.0)
+	_build_billboard(z - 8.0, city_name)
 	if important:
 		_build_checkpoint(z)
 	_build_bus_shelter(z + 8.0)
@@ -69,110 +48,74 @@ func build_station_sign(z: float, text: String) -> Label3D:
 	return label
 
 
-func _build_building(rng: RandomNumberGenerator, side: float, z: float, important: bool) -> void:
-	if _place_model(rng, side, z, important):
-		return
-	var width := rng.randf_range(7.0, 11.0)
-	var depth := rng.randf_range(9.0, 15.0)
-	var floors := rng.randi_range(4, 7) if important else rng.randi_range(2, 3)
-	var height := floors * 3.2
-	var x := side * rng.randf_range(13.0, 19.0)
-	var building_z := z + rng.randf_range(-42.0, 42.0)
-	var facade: Color = FACADE_COLORS[rng.randi() % FACADE_COLORS.size()]
-	var face_x := x - side * (width * 0.5 + 0.03)
-	_box(Vector3(width, height, depth), Vector3(x, height * 0.5, building_z), facade)
-
-	if rng.randf() < 0.5:
-		_box(Vector3(width + 0.2, 0.5, depth + 0.2), Vector3(x, height + 0.25, building_z), facade.darkened(0.15))
+func _build_block(rng: RandomNumberGenerator, side: float, z: float) -> void:
+	var width := rng.randf_range(7.0, 9.0)
+	var depth := rng.randf_range(10.5, 12.5)
+	var x := side * (11.0 + width * 0.5)
+	var face_x := side * 10.9
+	var height := rng.randi_range(3, 7) * 3.2
+	if rng.randf() < 0.45:
+		_build_tower(rng, Vector3(x, 0.0, z), height + 8.0, width)
 	else:
-		for roof_side in [-1.0, 1.0]:
-			var roof := _box(Vector3(width * 0.62, 0.22, depth + 0.4), Vector3(x + roof_side * width * 0.2, height + 0.95, building_z), ROOF_COLOR)
-			roof.rotation_degrees = Vector3(0.0, 0.0, -roof_side * 26.0)
-
-	var window_count := maxi(int(depth / 2.4), 2)
-	for floor_index in range(1, floors):
-		for window_index in range(window_count):
-			var window_z := building_z - depth * 0.5 + 1.2 + window_index * (depth - 2.4) / float(window_count - 1)
-			_box(Vector3(0.06, 1.4, 1.1), Vector3(face_x, floor_index * 3.2 + 1.6, window_z), WINDOW_COLOR)
-	if rng.randf() < 0.55:
-		var awning: Color = AWNING_COLORS[rng.randi() % AWNING_COLORS.size()]
-		_box(Vector3(0.9, 0.12, depth * 0.9), Vector3(face_x - side * 0.4, 2.9, building_z), awning)
-		_box(Vector3(0.05, 1.8, depth * 0.85), Vector3(face_x, 1.3, building_z), SHOP_GLASS)
-	else:
-		_box(Vector3(0.05, 1.8, depth * 0.5), Vector3(face_x, 1.3, building_z), WINDOW_COLOR)
+		var tint: Color = WALL_TINTS[rng.randi() % WALL_TINTS.size()]
+		WorldKit.box(self, Vector3(width, height, depth), Vector3(x, height * 0.5, z), WorldKit.textured("office", tint, 3.2))
+		WorldKit.box(self, Vector3(width + 0.4, 0.5, depth + 0.4), Vector3(x, height + 0.25, z), WorldKit.flat(tint.darkened(0.2)))
+		WorldKit.box(self, Vector3(1.8, 1.2, 2.4), Vector3(x, height + 1.0, z), WorldKit.flat(Color("8d939c")))
+	var accent := Color.from_hsv(rng.randf(), 0.75, 0.8)
+	WorldKit.box(self, Vector3(0.12, 2.7, depth * 0.86), Vector3(face_x + side * 0.02, 1.35, z), WorldKit.textured("glass", Color("274b63"), 2.4))
+	WorldKit.box(self, Vector3(1.3, 0.18, depth * 0.9), Vector3(face_x - side * 0.6, 2.95, z), WorldKit.flat(accent))
+	WorldKit.box(self, Vector3(0.14, 0.9, depth * 0.6), Vector3(face_x - side * 0.05, 3.6, z), WorldKit.flat(accent.darkened(0.35)))
+	WorldKit.text(self, SHOP_NAMES[rng.randi() % SHOP_NAMES.size()], Vector3(face_x - side * 0.15, 3.6, z), 64, Color.WHITE, -90.0 * side)
 
 
-func _place_model(rng: RandomNumberGenerator, side: float, z: float, important: bool) -> bool:
-	var names: Array = IMPORTANT_MODELS if important else VILLAGE_MODELS
-	var model_scale := COMMERCIAL_SCALE if important else SUBURBAN_SCALE
-	var model_name: String = names[rng.randi() % names.size()]
-	var path := "%s%s.glb" % [MODEL_DIR, model_name]
-	if not ResourceLoader.exists(path):
-		return false
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return false
-	var node := packed.instantiate() as Node3D
-	var bounds := VehicleBuilder._local_bounds(node)
-	var centre := bounds.get_center()
-	var x := side * rng.randf_range(13.0, 19.0)
-	var building_z := z + rng.randf_range(-42.0, 42.0)
-	node.scale = Vector3(model_scale, model_scale, model_scale)
-	node.position = Vector3(x - centre.x * model_scale, -bounds.position.y * model_scale, building_z - centre.z * model_scale)
-	node.rotation_degrees.y = 90.0 if side < 0.0 else -90.0
-	add_child(node)
-	return true
+func _build_tower(rng: RandomNumberGenerator, base: Vector3, height: float, width: float) -> void:
+	var glass := WorldKit.textured("glass", GLASS_TINTS[rng.randi() % GLASS_TINTS.size()], 3.2)
+	WorldKit.box(self, Vector3(width, height, width), base + Vector3(0, height * 0.5, 0), glass)
+	WorldKit.box(self, Vector3(width * 0.7, height * 0.16, width * 0.7), base + Vector3(0, height * 1.08, 0), glass)
+	WorldKit.box(self, Vector3(width + 0.3, 0.6, width + 0.3), base + Vector3(0, height, 0), WorldKit.flat(Color("e6e9ee")))
 
 
-func _build_palm(rng: RandomNumberGenerator, x: float, z: float) -> void:
-	var height := rng.randf_range(6.0, 8.5)
-	_box_cylinder(Vector3(x, height * 0.5, z), 0.22, 0.32, height, TRUNK_COLOR)
-	for leaf_index in range(7):
-		var leaf := _box(Vector3(3.6, 0.1, 0.8), Vector3(x, height + 0.1, z), PALM_LEAF)
-		leaf.rotation_degrees = Vector3(rng.randf_range(-18.0, 4.0), leaf_index * (360.0 / 7.0), rng.randf_range(-22.0, 22.0))
-		leaf.translate_object_local(Vector3(0.0, 0.0, 1.5))
+func _build_lamp(side: float, z: float) -> void:
+	var metal := WorldKit.flat(Color("59606b"), 0.4)
+	WorldKit.cylinder(self, 0.11, 0.07, 6.4, Vector3(side * 7.9, 3.2, z), metal)
+	WorldKit.box(self, Vector3(1.9, 0.09, 0.09), Vector3(side * 7.0, 6.4, z), metal)
+	WorldKit.box(self, Vector3(0.6, 0.16, 0.3), Vector3(side * 6.1, 6.35, z), WorldKit.flat(Color("fff3c4")))
 
 
-func _build_round_tree(rng: RandomNumberGenerator, x: float, z: float) -> void:
-	var trunk_height := rng.randf_range(2.4, 3.0)
-	_box_cylinder(Vector3(x, trunk_height * 0.5, z), 0.2, 0.28, trunk_height, TRUNK_COLOR)
-	var crown := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	var radius := rng.randf_range(1.8, 2.4)
-	sphere.radius = radius
-	sphere.height = radius * 1.8
-	crown.mesh = sphere
-	crown.material_override = _material(CROWN_COLOR.darkened(rng.randf_range(0.0, 0.2)))
-	crown.position = Vector3(x, trunk_height + radius * 0.8, z)
-	add_child(crown)
+func _build_traffic_light(side: float, z: float) -> void:
+	var metal := WorldKit.flat(POLE_COLOR, 0.4)
+	WorldKit.cylinder(self, 0.12, 0.12, 4.6, Vector3(side * 6.2, 2.3, z), metal)
+	WorldKit.box(self, Vector3(0.45, 1.3, 0.35), Vector3(side * 6.2, 5.2, z), WorldKit.flat(Color("15171b")))
+	var lamps := [Color("5a1414"), Color("5a4a10"), Color("2dff6a")]
+	for index in range(3):
+		WorldKit.sphere(self, 0.13, 0.26, Vector3(side * 6.2, 5.6 - index * 0.4, z + 0.18), WorldKit.flat(lamps[index], 0.3))
 
 
-func _build_lamp(x: float, z: float) -> void:
-	_box_cylinder(Vector3(x, 2.6, z), 0.08, 0.1, 5.2, POLE_COLOR)
-	var bulb := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.3
-	sphere.height = 0.6
-	bulb.mesh = sphere
-	bulb.material_override = _material(LAMP_COLOR)
-	bulb.position = Vector3(x, 5.3, z)
-	add_child(bulb)
+func _build_sign(side: float, z: float, value: String) -> void:
+	WorldKit.cylinder(self, 0.06, 0.06, 2.8, Vector3(side * 6.0, 1.4, z), WorldKit.flat(POLE_COLOR))
+	WorldKit.cylinder(self, 0.6, 0.6, 0.06, Vector3(side * 6.0, 3.1, z), WorldKit.flat(Color("d51f36")), Vector3(90, 0, 0))
+	if value != "STOP":
+		WorldKit.cylinder(self, 0.46, 0.46, 0.08, Vector3(side * 6.0, 3.1, z), WorldKit.flat(Color.WHITE), Vector3(90, 0, 0))
+	var label := WorldKit.text(self, value, Vector3(side * 6.0, 3.1, z + 0.07), 44 if value != "STOP" else 34, Color.BLACK if value != "STOP" else Color.WHITE)
+	label.outline_size = 0
 
 
-func _build_market_stall(rng: RandomNumberGenerator, side: float, z: float) -> void:
-	var x := side * (SIDEWALK_EDGE_X + 1.8)
-	_box(Vector3(2.2, 0.15, 1.6), Vector3(x, 1.0, z), Color(0.5, 0.36, 0.22))
-	for post_z in [-0.7, 0.7]:
-		_box(Vector3(0.08, 2.0, 0.08), Vector3(x, 1.0, z + post_z), POLE_COLOR)
-	var awning: Color = AWNING_COLORS[rng.randi() % AWNING_COLORS.size()]
-	_box(Vector3(2.4, 0.1, 1.9), Vector3(x, 2.1, z), awning)
-	_box(Vector3(0.9, 0.5, 0.6), Vector3(x, 1.3, z), Color(0.95, 0.6, 0.2))
+func _build_crosswalk(z: float) -> void:
+	for index in range(-4, 5):
+		WorldKit.box(self, Vector3(0.6, 0.02, 3.2), Vector3(index * 1.1, 0.075, z), WorldKit.flat(Color("f4f4ef")))
+
+
+func _build_billboard(z: float, city_name: String) -> void:
+	for offset in [-1.6, 1.6]:
+		WorldKit.cylinder(self, 0.12, 0.12, 6.0, Vector3(9.6 + offset * 0.2, 3.0, z + offset), WorldKit.flat(POLE_COLOR))
+	WorldKit.box(self, Vector3(5.6, 2.2, 0.2), Vector3(9.6, 7.0, z), WorldKit.flat(Color("7b22c9")))
+	WorldKit.text(self, "TONGASOA\n%s" % city_name.to_upper(), Vector3(9.6, 7.0, z + 0.12), 56, Color.WHITE)
 
 
 func _build_checkpoint(z: float) -> void:
 	for side in [-1.0, 1.0]:
-		_box(Vector3(0.15, 4.0, 0.15), Vector3(side * 8.0, 2.0, z), POLE_COLOR)
-		var flag := _box(Vector3(0.1, 1.6, 1.6), Vector3(side * 8.0, 3.6, z), Color.WHITE)
+		_box(Vector3(0.15, 4.0, 0.15), Vector3(side * 8.8, 2.0, z), POLE_COLOR)
+		var flag := _box(Vector3(0.1, 1.6, 1.6), Vector3(side * 8.8, 3.6, z), Color.WHITE)
 		flag.material_override = _checker_material()
 
 
@@ -194,18 +137,6 @@ func _checker_material() -> StandardMaterial3D:
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	material.uv1_scale = Vector3(4.0, 1.0, 1.0)
 	return material
-
-
-func _box_cylinder(pos: Vector3, top_radius: float, bottom_radius: float, height: float, color: Color) -> void:
-	var mesh_instance := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = top_radius
-	cylinder.bottom_radius = bottom_radius
-	cylinder.height = height
-	mesh_instance.mesh = cylinder
-	mesh_instance.material_override = _material(color)
-	mesh_instance.position = pos
-	add_child(mesh_instance)
 
 
 func _box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
