@@ -31,6 +31,7 @@ var _environment: Environment
 var _sky: Sky3D
 var _gearbox := Gearbox.new()
 var _gear_label_text := ""
+var _speed_big: Label
 var _weather_fx: WeatherFx
 var _steering_hud: SteeringWheelHud
 var _view := 0
@@ -337,40 +338,61 @@ func _build_hud() -> void:
 	journal_panel.add_child(_journal)
 
 	_steering_hud = SteeringWheelHud.new()
-	_steering_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_steering_hud.offset_left = 12.0
-	_steering_hud.offset_top = -262.0
-	_steering_hud.offset_right = 182.0
-	_steering_hud.offset_bottom = -92.0
+	_steering_hud.visible = false
 	layer.add_child(_steering_hud)
-	var steer_buttons := HBoxContainer.new()
-	steer_buttons.add_theme_constant_override("separation", 8)
-	steer_buttons.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	steer_buttons.offset_left = 12.0
-	steer_buttons.offset_top = -80.0
-	steer_buttons.offset_right = 212.0
-	steer_buttons.offset_bottom = -12.0
-	layer.add_child(steer_buttons)
-	_add_hold_button(steer_buttons, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0, Vector2(96.0, 60.0))
-	_add_hold_button(steer_buttons, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0, Vector2(96.0, 60.0))
 
-	var pedals := VBoxContainer.new()
-	pedals.add_theme_constant_override("separation", 6)
+	var steer_buttons := HBoxContainer.new()
+	steer_buttons.add_theme_constant_override("separation", 14)
+	steer_buttons.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	steer_buttons.offset_left = 18.0
+	steer_buttons.offset_top = -170.0
+	steer_buttons.offset_right = 300.0
+	steer_buttons.offset_bottom = -20.0
+	layer.add_child(steer_buttons)
+	_add_hold_button(steer_buttons, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0, Vector2(132.0, 132.0))
+	_add_hold_button(steer_buttons, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0, Vector2(132.0, 132.0))
+
+	_speed_big = Label.new()
+	_speed_big.add_theme_font_size_override("font_size", 40)
+	_speed_big.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	_speed_big.add_theme_color_override("font_outline_color", Color.BLACK)
+	_speed_big.add_theme_constant_override("outline_size", 6)
+	_speed_big.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_speed_big.offset_left = -120.0
+	_speed_big.offset_right = 120.0
+	_speed_big.offset_top = -92.0
+	_speed_big.offset_bottom = -30.0
+	_speed_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_speed_big)
+
+	var pedals := HBoxContainer.new()
+	pedals.add_theme_constant_override("separation", 12)
 	pedals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	pedals.offset_left = -232.0
-	pedals.offset_top = -330.0
-	pedals.offset_right = -12.0
-	pedals.offset_bottom = -12.0
+	pedals.offset_left = -400.0
+	pedals.offset_top = -220.0
+	pedals.offset_right = -14.0
+	pedals.offset_bottom = -14.0
 	layer.add_child(pedals)
-	var gears := HBoxContainer.new()
-	gears.add_theme_constant_override("separation", 6)
-	pedals.add_child(gears)
-	_add_gear_button(gears, "R", func() -> void: _on_reverse_pressed())
-	_add_gear_button(gears, "V-", func() -> void: _on_shift_pressed(false))
-	_add_gear_button(gears, "V+", func() -> void: _on_shift_pressed(true))
-	_add_hold_button(pedals, "Embrayage", func(pressed: bool) -> void: _gearbox.set_clutch(pressed), Vector2(220.0, 52.0))
-	_add_hold_button(pedals, "GAZ", func(pressed: bool) -> void: _throttle = pressed, Vector2(220.0, 112.0))
-	_add_hold_button(pedals, "Frein", func(pressed: bool) -> void: _brake = pressed, Vector2(220.0, 64.0))
+	var brake_column := VBoxContainer.new()
+	brake_column.add_theme_constant_override("separation", 10)
+	pedals.add_child(brake_column)
+	_add_hold_button(brake_column, "Embrayage", func(pressed: bool) -> void: _gearbox.set_clutch(pressed), Vector2(150.0, 58.0))
+	_add_hold_button(brake_column, "FREIN", func(pressed: bool) -> void: _brake = pressed, Vector2(150.0, 130.0))
+	var gas_column := VBoxContainer.new()
+	pedals.add_child(gas_column)
+	_add_hold_button(gas_column, "CONDUIRE", func(pressed: bool) -> void: _throttle = pressed, Vector2(170.0, 200.0))
+
+	var gear_lever := VBoxContainer.new()
+	gear_lever.add_theme_constant_override("separation", 6)
+	gear_lever.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	gear_lever.offset_left = -92.0
+	gear_lever.offset_right = -14.0
+	gear_lever.offset_top = -120.0
+	gear_lever.offset_bottom = 120.0
+	layer.add_child(gear_lever)
+	_add_gear_button(gear_lever, "V+", func() -> void: _on_shift_pressed(true))
+	_add_gear_button(gear_lever, "R", func() -> void: _on_reverse_pressed())
+	_add_gear_button(gear_lever, "V-", func() -> void: _on_shift_pressed(false))
 
 	_map_layer = Control.new()
 	_map_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -627,6 +649,7 @@ func _sync_visuals() -> void:
 	_labels["fuel"].text = "Carburant : %.1f / %.0f L (%.0f %%)" % [_sim.fuel_liters(), _sim.fuel_reservoir(), _sim.fuel()]
 	_labels["health"].text = "État : %.0f %%" % _sim.health()
 	_labels["speed"].text = "Vitesse : %d km/h" % int(_speed_kmh)
+	_speed_big.text = "%d km/h" % int(_speed_kmh)
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]
 	_labels["month"].text = "Mois du voyage : %d" % _sim.month()
 	var alerte := ""
