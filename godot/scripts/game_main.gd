@@ -31,7 +31,6 @@ var _environment: Environment
 var _sky: Sky3D
 var _gearbox := Gearbox.new()
 var _gear_label_text := ""
-var _speed_big: Label
 var _weather_fx: WeatherFx
 var _steering_hud: SteeringWheelHud
 var _view := 0
@@ -57,6 +56,13 @@ var _fuel_picker: OptionButton
 var _booking: BookingPanel
 var _map: RouteMap
 var _map_layer: Control
+var _gauge: SpeedGauge
+var _menu_layer: Control
+var _fuel_bar: ProgressBar
+var _health_bar: ProgressBar
+var _belt_button: UiRoundButton
+var _toast: PanelContainer
+var _toast_time := 0.0
 var _last_weather_id := ""
 
 
@@ -77,7 +83,17 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	_refresh_stations()
+	_apply_selection()
 	_sync_visuals()
+
+
+func _apply_selection() -> void:
+	_vehicle_picker.select(TripSelection.vehicle_index)
+	_on_vehicle_selected(TripSelection.vehicle_index)
+	_circuit_picker.select(TripSelection.circuit_index)
+	_on_circuit_selected(TripSelection.circuit_index)
+	_departure_picker.select(TripSelection.hour_index)
+	_on_departure_selected(TripSelection.hour_index)
 
 
 func _physics_process(delta: float) -> void:
@@ -120,7 +136,9 @@ func _physics_process(delta: float) -> void:
 	_sync_visuals()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_toast_time -= delta
+	_toast.visible = _toast_time > 0.0
 	var offset: Vector3 = VIEW_OFFSETS[_view]
 	_camera.global_position = _bus.global_transform * offset
 	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
@@ -221,43 +239,29 @@ func _build_camera() -> void:
 
 func _card() -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.06, 0.1, 0.72)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.NAVY, 0.0, Color(1, 1, 1, 0.35)))
 	return panel
 
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UiKit.theme()
+	layer.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var status := _card()
-	status.offset_left = 12.0
-	status.offset_top = 12.0
-	status.custom_minimum_size = Vector2(380.0, 0.0)
-	layer.add_child(status)
-	var status_box := VBoxContainer.new()
-	status_box.add_theme_constant_override("separation", 2)
-	status.add_child(status_box)
-	for key in ["stop", "weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "station", "belt", "gear", "parts"]:
-		var label := Label.new()
-		label.add_theme_font_size_override("font_size", 12 if key == "parts" else 14)
-		label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.7))
-		label.add_theme_constant_override("outline_size", 3)
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		status_box.add_child(label)
-		_labels[key] = label
-	_labels["stop"].add_theme_font_size_override("font_size", 16)
-	_labels["stop"].add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-
+	_build_hud_status(root)
+	_build_hud_controls(root)
+	_build_menu(root)
 	_trip_panel = _card()
-	_trip_panel.offset_left = 410.0
-	_trip_panel.offset_top = 12.0
-	_trip_panel.custom_minimum_size = Vector2(300.0, 0.0)
+	_trip_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_trip_panel.offset_top = 90.0
+	_trip_panel.offset_left = -200.0
+	_trip_panel.offset_right = 200.0
 	_trip_panel.visible = false
-	layer.add_child(_trip_panel)
+	root.add_child(_trip_panel)
 	var trip_box := VBoxContainer.new()
 	trip_box.add_theme_constant_override("separation", 6)
 	_trip_panel.add_child(trip_box)
@@ -285,130 +289,171 @@ func _build_hud() -> void:
 	_fuel_picker.item_selected.connect(_on_fuel_selected)
 	trip_box.add_child(_fuel_picker)
 
-	var actions := _card()
-	actions.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	actions.offset_left = -488.0
-	actions.offset_top = 12.0
-	actions.offset_right = -12.0
-	layer.add_child(actions)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	actions.add_child(grid)
-	_add_grid_button(grid, "Trajet", func() -> void: _trip_panel.visible = not _trip_panel.visible)
-	_add_grid_button(grid, "Porte", func() -> void: _on_arrive_pressed())
-	_add_grid_button(grid, "Plein", func() -> void: _on_refuel_pressed())
-	_add_grid_button(grid, "Réparer", func() -> void: _on_repair_pressed())
-	_add_grid_button(grid, "Repas 1 h", func() -> void: _on_meal_pressed())
-	_add_grid_button(grid, "Pause 15 min", func() -> void: _on_pause_pressed())
-	_add_grid_button(grid, "Chauffeur", func() -> void: _on_driver_pressed())
-	_add_grid_button(grid, "Vue", func() -> void: _on_view_pressed())
-	_add_grid_button(grid, "Ceinture", func() -> void: _sim.toggle_belt())
-	_add_grid_button(grid, "Klaxon", func() -> void: _on_horn_pressed())
-	_add_grid_button(grid, "Réserver", func() -> void: _booking_panel.visible = not _booking_panel.visible)
-	_add_grid_button(grid, "Carte", func() -> void: _toggle_map())
-
-	_booking_panel = _card()
-	_booking_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_booking_panel.offset_top = 12.0
-	_booking_panel.offset_left = -190.0
-	_booking_panel.offset_right = 190.0
-	_booking_panel.visible = false
-	layer.add_child(_booking_panel)
-	_booking = BookingPanel.new()
-	_booking.setup(_sim)
-	_booking_panel.add_child(_booking)
-
 	_horn = AudioStreamPlayer.new()
 	_horn.stream = _make_horn_stream()
 	add_child(_horn)
 
-	var journal_panel := _card()
-	journal_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	journal_panel.offset_left = -210.0
-	journal_panel.offset_right = 210.0
-	journal_panel.offset_top = -132.0
-	journal_panel.offset_bottom = -12.0
-	layer.add_child(journal_panel)
-	_journal = Label.new()
-	_journal.add_theme_font_size_override("font_size", 12)
-	_journal.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	_journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	journal_panel.add_child(_journal)
-
-	_steering_hud = SteeringWheelHud.new()
-	_steering_hud.visible = false
-	layer.add_child(_steering_hud)
-
-	var steer_buttons := HBoxContainer.new()
-	steer_buttons.add_theme_constant_override("separation", 14)
-	steer_buttons.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	steer_buttons.offset_left = 18.0
-	steer_buttons.offset_top = -170.0
-	steer_buttons.offset_right = 300.0
-	steer_buttons.offset_bottom = -20.0
-	layer.add_child(steer_buttons)
-	_add_hold_button(steer_buttons, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0, Vector2(132.0, 132.0))
-	_add_hold_button(steer_buttons, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0, Vector2(132.0, 132.0))
-
-	_speed_big = Label.new()
-	_speed_big.add_theme_font_size_override("font_size", 40)
-	_speed_big.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
-	_speed_big.add_theme_color_override("font_outline_color", Color.BLACK)
-	_speed_big.add_theme_constant_override("outline_size", 6)
-	_speed_big.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_speed_big.offset_left = -120.0
-	_speed_big.offset_right = 120.0
-	_speed_big.offset_top = -92.0
-	_speed_big.offset_bottom = -30.0
-	_speed_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(_speed_big)
-
-	var pedals := HBoxContainer.new()
-	pedals.add_theme_constant_override("separation", 12)
-	pedals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	pedals.offset_left = -400.0
-	pedals.offset_top = -220.0
-	pedals.offset_right = -14.0
-	pedals.offset_bottom = -14.0
-	layer.add_child(pedals)
-	var brake_column := VBoxContainer.new()
-	brake_column.add_theme_constant_override("separation", 10)
-	pedals.add_child(brake_column)
-	_add_hold_button(brake_column, "Embrayage", func(pressed: bool) -> void: _gearbox.set_clutch(pressed), Vector2(150.0, 58.0))
-	_add_hold_button(brake_column, "FREIN", func(pressed: bool) -> void: _brake = pressed, Vector2(150.0, 130.0))
-	var gas_column := VBoxContainer.new()
-	pedals.add_child(gas_column)
-	_add_hold_button(gas_column, "CONDUIRE", func(pressed: bool) -> void: _throttle = pressed, Vector2(170.0, 200.0))
-
-	var gear_lever := VBoxContainer.new()
-	gear_lever.add_theme_constant_override("separation", 6)
-	gear_lever.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	gear_lever.offset_left = -92.0
-	gear_lever.offset_right = -14.0
-	gear_lever.offset_top = -120.0
-	gear_lever.offset_bottom = 120.0
-	layer.add_child(gear_lever)
-	_add_gear_button(gear_lever, "V+", func() -> void: _on_shift_pressed(true))
-	_add_gear_button(gear_lever, "R", func() -> void: _on_reverse_pressed())
-	_add_gear_button(gear_lever, "V-", func() -> void: _on_shift_pressed(false))
+	_booking_panel = _card()
+	UiKit.place(_booking_panel, root, Control.PRESET_CENTER_TOP, Rect2(-200, 90, 400, 0))
+	_booking_panel.visible = false
+	_booking = BookingPanel.new()
+	_booking.setup(_sim)
+	_booking_panel.add_child(_booking)
 
 	_map_layer = Control.new()
+	root.add_child(_map_layer)
 	_map_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_layer.visible = false
-	layer.add_child(_map_layer)
 	_map = RouteMap.new()
-	_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_layer.add_child(_map)
+	_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var close_map := UiKit.button("≪", UiKit.RED, Vector2.ZERO, 30)
+	close_map.pressed.connect(_toggle_map)
+	UiKit.place(close_map, _map_layer, Control.PRESET_TOP_LEFT, Rect2(24, 20, 100, 56))
+
+
+func _build_hud_status(root: Control) -> void:
+	var route := UiKit.label("", 18, UiKit.YELLOW)
+	route.add_theme_stylebox_override("normal", UiKit.box(Color("0f6b3a"), 0.0))
+	route.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.place(route, root, Control.PRESET_CENTER_TOP, Rect2(-250, 12, 500, 0))
+	_labels["stop"] = route
+
+	var gauges := _card()
+	UiKit.place(gauges, root, Control.PRESET_TOP_RIGHT, Rect2(-312, 12, 220, 0))
+	var bars := VBoxContainer.new()
+	gauges.add_child(bars)
+	_fuel_bar = _hud_bar(bars, "ESSENCE", UiKit.GREEN)
+	_health_bar = _hud_bar(bars, "ÉTAT", UiKit.BLUE)
+
+	var pause := UiRoundButton.create("pause", 68.0)
+	pause.pressed.connect(func() -> void: _menu_layer.visible = true)
+	UiKit.place(pause, root, Control.PRESET_TOP_RIGHT, Rect2(-82, 12, 68, 68))
+
+	_toast = _card()
+	_toast.add_theme_stylebox_override("panel", UiKit.box(Color(0.23, 0.08, 0.42, 0.88), 0.1, UiKit.PURPLE))
+	UiKit.place(_toast, root, Control.PRESET_TOP_LEFT, Rect2(20, 14, 340, 0))
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.visible = false
+	_journal = UiKit.label("", 15)
+	_journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_journal.custom_minimum_size = Vector2(316, 0)
+	_toast.add_child(_journal)
+
+
+func _hud_bar(parent: Control, caption: String, color: Color) -> ProgressBar:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var title := UiKit.label(caption, 13)
+	title.custom_minimum_size = Vector2(68, 0)
+	row.add_child(title)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background", UiKit.box(Color(1, 1, 1, 0.15), 0.4, Color.TRANSPARENT, 0))
+	bar.add_theme_stylebox_override("fill", UiKit.box(color, 0.4, Color.TRANSPARENT, 0))
+	row.add_child(bar)
+	return bar
+
+
+func _round_action(root: Control, id: String, preset: Control.LayoutPreset, rect: Rect2, action: Callable) -> UiRoundButton:
+	var button := UiRoundButton.create(id, rect.size.x)
+	button.pressed.connect(action)
+	UiKit.place(button, root, preset, rect)
+	return button
+
+
+func _build_hud_controls(root: Control) -> void:
+	_steering_hud = SteeringWheelHud.new()
+	_steering_hud.visible = false
+	root.add_child(_steering_hud)
+
+	_round_action(root, "view", Control.PRESET_TOP_LEFT, Rect2(20, 150, 66, 66), _on_view_pressed)
+	_round_action(root, "horn", Control.PRESET_TOP_LEFT, Rect2(98, 150, 66, 66), _on_horn_pressed)
+	_round_action(root, "door", Control.PRESET_TOP_LEFT, Rect2(176, 150, 66, 66), _on_arrive_pressed)
+	_belt_button = _round_action(root, "belt", Control.PRESET_TOP_RIGHT, Rect2(-88, 100, 74, 74), func() -> void: _sim.toggle_belt())
+
+	for side in [-1, 1]:
+		var steer := UiRoundButton.create("left" if side < 0 else "right", 132.0)
+		steer.button_down.connect(func() -> void: _steer = float(side))
+		steer.button_up.connect(func() -> void: _steer = 0.0)
+		UiKit.place(steer, root, Control.PRESET_BOTTOM_LEFT, Rect2(24 if side < 0 else 180, -160, 132, 132))
+
+	_gauge = SpeedGauge.new()
+	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.place(_gauge, root, Control.PRESET_CENTER_BOTTOM, Rect2(-170, -110, 340, 100))
+
+	var drive := PedalButton.create("CONDUIRE", Vector2.ZERO)
+	drive.button_down.connect(func() -> void: _throttle = true)
+	drive.button_up.connect(func() -> void: _throttle = false)
+	UiKit.place(drive, root, Control.PRESET_BOTTOM_RIGHT, Rect2(-138, -250, 114, 230))
+	var brake := PedalButton.create("FREIN", Vector2.ZERO)
+	brake.button_down.connect(func() -> void: _brake = true)
+	brake.button_up.connect(func() -> void: _brake = false)
+	UiKit.place(brake, root, Control.PRESET_BOTTOM_RIGHT, Rect2(-292, -156, 140, 136))
+	var clutch := PedalButton.create("EMBRAYAGE", Vector2.ZERO)
+	clutch.button_down.connect(func() -> void: _gearbox.set_clutch(true))
+	clutch.button_up.connect(func() -> void: _gearbox.set_clutch(false))
+	UiKit.place(clutch, root, Control.PRESET_BOTTOM_RIGHT, Rect2(-426, -136, 120, 116))
+
+	var gear_panel := _card()
+	UiKit.place(gear_panel, root, Control.PRESET_BOTTOM_RIGHT, Rect2(-106, -486, 82, 0))
+	var gear_lever := VBoxContainer.new()
+	gear_panel.add_child(gear_lever)
+	_add_gear_button(gear_lever, "V+", func() -> void: _on_shift_pressed(true))
+	_add_gear_button(gear_lever, "R", _on_reverse_pressed)
+	_add_gear_button(gear_lever, "V-", func() -> void: _on_shift_pressed(false))
+
+
+func _build_menu(root: Control) -> void:
+	_menu_layer = ColorRect.new()
+	(_menu_layer as ColorRect).color = Color(0.02, 0.03, 0.07, 0.9)
+	_menu_layer.visible = false
+	_menu_layer.z_index = 1
+	root.add_child(_menu_layer)
+	_menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title := UiKit.label("MENU", 34, Color.WHITE, 900)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_stylebox_override("normal", UiKit.box(UiKit.PURPLE, 0.0))
+	UiKit.place(title, _menu_layer, Control.PRESET_TOP_WIDE, Rect2(0, 20, 0, 60))
+	var back := UiKit.button("≪", UiKit.RED, Vector2.ZERO, 30)
+	back.pressed.connect(func() -> void: _menu_layer.visible = false)
+	UiKit.place(back, _menu_layer, Control.PRESET_TOP_LEFT, Rect2(24, 22, 100, 56))
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 14)
+	UiKit.place(grid, _menu_layer, Control.PRESET_TOP_LEFT, Rect2(40, 120, 440, 0))
+	_add_grid_button(grid, "Trajet", func() -> void: _trip_panel.visible = not _trip_panel.visible)
+	_add_grid_button(grid, "Carte", _toggle_map)
+	_add_grid_button(grid, "Réserver", func() -> void: _booking_panel.visible = not _booking_panel.visible)
+	_add_grid_button(grid, "Plein", _on_refuel_pressed)
+	_add_grid_button(grid, "Réparer", _on_repair_pressed)
+	_add_grid_button(grid, "Chauffeur", _on_driver_pressed)
+	_add_grid_button(grid, "Repas 1 h", _on_meal_pressed)
+	_add_grid_button(grid, "Pause 15 min", _on_pause_pressed)
+	_add_grid_button(grid, "Garage", func() -> void: get_tree().change_scene_to_file("res://scenes/garage.tscn"))
+
+	var details := _card()
+	UiKit.place(details, _menu_layer, Control.PRESET_TOP_RIGHT, Rect2(-520, 110, 480, 0))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	details.add_child(box)
+	for key in ["weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "station", "belt", "gear", "parts"]:
+		var label := UiKit.label("", 15)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(label)
+		_labels[key] = label
 
 
 func _add_grid_button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(112.0, 42.0)
-	button.add_theme_font_size_override("font_size", 14)
-	button.pressed.connect(action)
+	var button := UiKit.button(text.to_upper(), Color("173b63"), Vector2(211, 62), 19)
+	button.pressed.connect(func() -> void:
+		_menu_layer.visible = false
+		action.call())
 	parent.add_child(button)
 
 
@@ -466,29 +511,9 @@ func _on_station_selected(index: int) -> void:
 	_sim.log_message.emit("Départ choisi : %s." % _selected_station_name())
 
 
-func _add_button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.pressed.connect(action)
-	parent.add_child(button)
-
-
 func _add_gear_button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(60.0, 52.0)
-	button.add_theme_font_size_override("font_size", 18)
+	var button := UiKit.button(text, Color("2b2f38"), Vector2(60.0, 50.0), 20, 0.0)
 	button.pressed.connect(action)
-	parent.add_child(button)
-
-
-func _add_hold_button(parent: Control, text: String, action: Callable, min_size: Vector2) -> void:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = min_size
-	button.add_theme_font_size_override("font_size", 22)
-	button.button_down.connect(action.bind(true))
-	button.button_up.connect(action.bind(false))
 	parent.add_child(button)
 
 
@@ -649,7 +674,13 @@ func _sync_visuals() -> void:
 	_labels["fuel"].text = "Carburant : %.1f / %.0f L (%.0f %%)" % [_sim.fuel_liters(), _sim.fuel_reservoir(), _sim.fuel()]
 	_labels["health"].text = "État : %.0f %%" % _sim.health()
 	_labels["speed"].text = "Vitesse : %d km/h" % int(_speed_kmh)
-	_speed_big.text = "%d km/h" % int(_speed_kmh)
+	_gauge.set_values(_speed_kmh, _gearbox.max_speed_kmh(_vehicle_speed_factor))
+	_fuel_bar.value = _sim.fuel()
+	_health_bar.value = _sim.health()
+	var belt_color := UiKit.GREEN if _sim.belt_fastened() else UiKit.RED
+	if _belt_button.fill != belt_color:
+		_belt_button.fill = belt_color
+		_belt_button.queue_redraw()
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]
 	_labels["month"].text = "Mois du voyage : %d" % _sim.month()
 	var alerte := ""
@@ -675,7 +706,8 @@ func _on_log_message(message: String) -> void:
 	_log_lines.append(message)
 	while _log_lines.size() > JOURNAL_LINES:
 		_log_lines.pop_front()
-	_journal.text = "\n".join(PackedStringArray(_log_lines))
+	_journal.text = "\n".join(PackedStringArray(_log_lines.slice(-2)))
+	_toast_time = 5.0
 
 
 func _on_game_over() -> void:
