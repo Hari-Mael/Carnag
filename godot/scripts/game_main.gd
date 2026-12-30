@@ -201,7 +201,7 @@ func _build_bus_parts() -> void:
 	_bus.add_child(collision)
 	_interior = BusInterior.new()
 	_bus.add_child(_interior)
-	_interior.build(_sim.capacity())
+	_interior.build(_sim.capacity(), String(_sim.vehicle()["id"]))
 
 
 func _rebuild_bus() -> void:
