@@ -6,6 +6,7 @@ var sky_bottom := Color("cfeaff")
 var ground := Color("5f9e4a")
 var sun_height := 0.3
 var variant := 0
+var vehicle: Texture2D
 
 
 func _draw() -> void:
@@ -25,3 +26,6 @@ func _draw() -> void:
 		var near := pow(step / 5.0, 1.6)
 		var far := pow((step - 0.45) / 5.0, 1.6)
 		draw_line(vanish.lerp(Vector2(size.x * 0.5, size.y), far), vanish.lerp(Vector2(size.x * 0.5, size.y), near), Color.WHITE, 2.0 + near * 5.0, true)
+	if vehicle != null:
+		var side := minf(size.x, size.y * 0.75)
+		draw_texture_rect(vehicle, Rect2((size.x - side) * 0.5, size.y - side - 4.0, side, side), false)

@@ -42,6 +42,14 @@ func _ready() -> void:
 		_box(Vector3(2.6, 0.12, 1.2), Vector3(x, 1.06, -6.8), Color("23262d"))
 		for stack in range(3):
 			_cylinder(0.55, 0.3, Vector3(x - signf(x) * 2.0, 0.16 + stack * 0.32, -6.6), Color("17181b"))
+	_luggage()
+	var probe := ReflectionProbe.new()
+	probe.size = Vector3(30, 12, 24)
+	probe.position = Vector3(0, 4, 0)
+	probe.box_projection = true
+	probe.interior = true
+	add_child(probe)
+	_sign("DÉPARTS\nToliara · Toamasina\nMahajanga · Tolagnaro", Vector3(-7.4, 2.5, -7.3), Color("10243d"), 46)
 	_sign("MON GARAGE", Vector3(-3.0, 4.5, -7.3), Color("5b1e8c"), 96)
 	_sign("CARNAG", Vector3(5.5, 4.9, -7.3), Color("ff39b5"), 140)
 
@@ -70,6 +78,15 @@ func show_vehicle(vehicle_id: String) -> void:
 	_turntable.add_child(_holder)
 	var bounds := VehicleBuilder.build(_holder, vehicle_id)
 	_holder.scale = Vector3.ONE * minf(1.0, 6.0 / maxf(bounds.z, 0.1))
+
+
+func _luggage() -> void:
+	var colors := [Color("8a3b1f"), Color("1f5c4a"), Color("2b3a67"), Color("b5892f")]
+	var spots := [Vector3(5.3, 0.45, -0.6), Vector3(6.2, 0.35, 0.2), Vector3(5.5, 1.15, -0.6), Vector3(-5.8, 0.4, -0.4)]
+	var sizes := [Vector3(1.2, 0.9, 0.6), Vector3(0.9, 0.7, 0.55), Vector3(0.9, 0.5, 0.5), Vector3(1.1, 0.8, 0.7)]
+	for index in range(spots.size()):
+		_box(sizes[index], spots[index], colors[index], 0.6)
+		_box(Vector3(sizes[index].x * 0.4, 0.08, 0.1), spots[index] + Vector3(0, sizes[index].y * 0.5 + 0.05, 0), Color("17181b"))
 
 
 func _box(dimensions: Vector3, at: Vector3, color: Color, roughness: float = 0.8) -> void:

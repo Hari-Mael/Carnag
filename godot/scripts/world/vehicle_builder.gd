@@ -27,11 +27,13 @@ const SPECS := {
 		"window_top": 2.55, "window_bottom": 1.4,
 	},
 	"hyundai-county": {
+		"flip": true,
 		"length": 8.4, "height": 3.3, "width": 2.55, "slope": 0.38, "axles": 2,
 		"base": Color(0.42, 0.85, 0.2), "accent": Color(0.05, 0.05, 0.06),
 		"window_top": 2.75, "window_bottom": 1.25,
 	},
 	"mazda-bt50": {
+		"flip": true,
 		"style": "pickup", "length": 5.3, "height": 2.15, "width": 1.9, "slope": 0.0, "axles": 1,
 		"base": Color(0.78, 0.79, 0.83), "accent": Color(0.06, 0.06, 0.07),
 		"window_top": 1.8, "window_bottom": 1.2,

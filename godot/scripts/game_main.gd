@@ -36,7 +36,7 @@ var _steering_hud: SteeringWheelHud
 var _view := 0
 var _horn: AudioStreamPlayer
 const VIEW_NAMES := ["Poursuite", "Cockpit", "Côté gauche", "Côté droit", "Drone"]
-const VIEW_OFFSETS := [Vector3(0.0, 3.5, 9.0), Vector3(0.0, 1.9, 0.6), Vector3(-3.4, 1.8, 2.0), Vector3(3.4, 1.8, 2.0), Vector3(0.0, 16.0, 8.0)]
+const VIEW_OFFSETS := [Vector3(0.0, 3.4, 8.2), Vector3(0.0, 1.9, 0.6), Vector3(-3.4, 1.8, 2.0), Vector3(3.4, 1.8, 2.0), Vector3(0.0, 16.0, 8.0)]
 var _speed_kmh := 0.0
 var _vehicle_speed_factor := 1.0
 var _throttle := false
@@ -160,7 +160,11 @@ func _build_environment() -> void:
 	if _sky.tod != null:
 		_sky.tod.latitude = deg_to_rad(MADAGASCAR_LATITUDE)
 		_sky.tod.longitude = deg_to_rad(MADAGASCAR_LONGITUDE)
+		_sky.tod.utc = 3.0
 	_environment = _sky.environment
+	_sky.sky_contribution = 0.55
+	_sky.ambient_energy = 1.1
+	_sky.night_ambient_boost = false
 	_weather_fx = WeatherFx.new()
 	add_child(_weather_fx)
 	_weather_fx.setup(_environment)

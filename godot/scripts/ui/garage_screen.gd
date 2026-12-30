@@ -160,6 +160,7 @@ func _show_circuits() -> void:
 		var cities: Array = circuits[index]["cities"]
 		var scenery := SceneryCard.new()
 		scenery.variant = index
+		scenery.vehicle = load("res://images/cards/%s.png" % String(GameData.vehicles()[TripSelection.vehicle_index]["id"]))
 		scenery.ground = [Color("a8763e"), Color("3f8f4a"), Color("9a9a3c"), Color("b25d36")][index % 4]
 		var title := String(circuits[index]["name"]).get_slice(" (", 0)
 		var destination := String(cities[cities.size() - 1]["name"]).get_slice(" (", 0)

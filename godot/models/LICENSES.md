@@ -1,15 +1,15 @@
 # Modèles 3D
 
-Tous les modèles de ce dossier sont sous licence CC0 1.0 (domaine public) : usage commercial autorisé, sans attribution obligatoire.
+Tous les modèles de ce dossier sont déclarés sous licence CC0 1.0 par leur éditeur.
 
-| Fichier | Véhicule du jeu | Source |
+| Fichier | Modèle source | Origine |
 |---|---|---|
-| `mercedes-sprinter.glb` | Mercedes Sprinter (fourgonnette) | Kenney – Car Kit (`van.glb`), kenney.nl |
-| `renault-master.glb` | Renault Master (utilitaire) | Kenney – Car Kit (`delivery.glb`), kenney.nl |
-| `mazda-tct.glb` | Mazda TCT (approximation : taxi) | Quaternius – Cars Bundle (`Taxi.glb`), quaternius.com |
-| `kia-carnival.glb` | Kia Carnival (approximation : SUV) | Quaternius – Cars Bundle (`SUV.glb`), quaternius.com |
-| `mazda-bt50.glb` | Mazda BT-50 4x4 (approximation : pick-up) | Quaternius – Pickup Truck, poly.pizza |
+| `mercedes-sprinter.glb` | Egyptian Microbus | mint.gg/free-3d-models (modèle généré par IA) |
+| `mazda-tct.glb` | 1970s Custom Van | mint.gg/free-3d-models (modèle généré par IA) |
+| `hyundai-county.glb` | Airport Shuttle Bus | mint.gg/free-3d-models (modèle généré par IA) |
+| `renault-master.glb` | Compact Cargo Van | mint.gg/free-3d-models (modèle généré par IA) |
+| `mazda-bt50.glb` | Black Electric Pickup Truck | mint.gg/free-3d-models (modèle généré par IA) |
+| `kia-carnival.glb` | Blue Minivan | mint.gg/free-3d-models (modèle généré par IA) |
 
-Texture : `Textures/colormap.png`, fournie avec le pack Kenney (modèle `van.glb` et `delivery.glb`).
-
-Le Hyundai County n'a pas de modèle dans ce dossier : il garde son rendu construit par code.
+Fichiers récupérés via github.com/elikhademi68-sketch/Global-Automotive-3D-Assets (décembre 2026).
+Ces modèles sont des approximations et non des reproductions des véhicules nommés dans le jeu.
