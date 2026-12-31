@@ -1,6 +1,10 @@
 class_name SteeringWheelHud
 extends Control
 
+signal steer_dragged(value: float)
+
+var _dragging := false
+
 const MAX_DEGREES := 120.0
 const RIM_COLOR := Color(0.1, 0.1, 0.1)
 const SPOKE_COLOR := Color(0.14, 0.14, 0.14)
@@ -25,3 +29,23 @@ func _draw() -> void:
 		var direction := Vector2(cos(angle + spoke_offset), sin(angle + spoke_offset))
 		draw_line(center, center + direction * radius, SPOKE_COLOR, radius * 0.16)
 	draw_circle(center, radius * 0.28, HUB_COLOR)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		_dragging = event.pressed
+		if _dragging:
+			_update_from(event.position)
+		else:
+			steer_dragged.emit(0.0)
+			set_steer(0.0)
+	elif (event is InputEventScreenDrag or event is InputEventMouseMotion) and _dragging:
+		_update_from(event.position)
+
+
+func _update_from(position: Vector2) -> void:
+	var offset := position - size * 0.5
+	var degrees := rad_to_deg(atan2(offset.x, -offset.y))
+	var value := clampf(degrees / MAX_DEGREES, -1.0, 1.0)
+	steer_dragged.emit(value)
+	set_steer(value)

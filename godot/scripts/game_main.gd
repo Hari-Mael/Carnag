@@ -32,6 +32,10 @@ var _sky: Sky3D
 var _gearbox := Gearbox.new()
 var _gear_label_text := ""
 var _speed_big: Label
+var _settings: GameSettings
+var _settings_panel: SettingsPanel
+var _radio_panel: RadioPanel
+var _steer_buttons: HBoxContainer
 const BOARD_INTERVAL := 1.0
 const PASSENGER_COLORS := [Color(0.9, 0.75, 0.2), Color(0.25, 0.55, 0.9), Color(0.85, 0.35, 0.35), Color(0.6, 0.4, 0.8)]
 var _boarding_timer := 0.0
@@ -135,7 +139,9 @@ func _process(_delta: float) -> void:
 	_camera.global_position = _bus.global_transform * offset
 	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
 	_weather_fx.follow(_bus.global_position)
-	_steering_hud.visible = _view != 1
+	var wheel := _settings.driving_mode == GameSettings.MODE_WHEEL
+	_steering_hud.visible = wheel and _view != 1
+	_steer_buttons.visible = not wheel
 
 
 func _compute_total_km() -> float:
@@ -240,6 +246,8 @@ func _card() -> PanelContainer:
 
 
 func _build_hud() -> void:
+	_settings = GameSettings.new()
+	_settings.load_file()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
@@ -307,6 +315,7 @@ func _build_hud() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	actions.add_child(grid)
 	_add_grid_button(grid, "Trajet", func() -> void: _trip_panel.visible = not _trip_panel.visible)
+	_add_grid_button(grid, "Paramètres", func() -> void: _settings_panel.visible = not _settings_panel.visible)
 	_add_grid_button(grid, "Départ", func() -> void: _on_depart_pressed())
 	_add_grid_button(grid, "Porte", func() -> void: _on_arrive_pressed())
 	_add_grid_button(grid, "Plein", func() -> void: _on_refuel_pressed())
@@ -334,6 +343,7 @@ func _build_hud() -> void:
 
 	_horn = AudioStreamPlayer.new()
 	_horn.stream = _make_horn_stream()
+	_horn.volume_db = linear_to_db(maxf(0.0001, _settings.sfx_volume))
 	add_child(_horn)
 
 	var journal_panel := _card()
@@ -350,6 +360,7 @@ func _build_hud() -> void:
 	journal_panel.add_child(_journal)
 
 	_steering_hud = SteeringWheelHud.new()
+	_steering_hud.steer_dragged.connect(func(value: float) -> void: _steer = value if _settings.driving_mode == GameSettings.MODE_WHEEL else _steer)
 	_steering_hud.visible = false
 	layer.add_child(_steering_hud)
 
@@ -361,6 +372,7 @@ func _build_hud() -> void:
 	steer_buttons.offset_right = 300.0
 	steer_buttons.offset_bottom = -20.0
 	layer.add_child(steer_buttons)
+	_steer_buttons = steer_buttons
 	_add_hold_button(steer_buttons, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0, Vector2(132.0, 132.0))
 	_add_hold_button(steer_buttons, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0, Vector2(132.0, 132.0))
 
@@ -404,6 +416,19 @@ func _build_hud() -> void:
 	layer.add_child(gear_lever)
 	_add_gear_button(gear_lever, "R", func() -> void: _on_reverse_pressed())
 
+	_radio_panel = RadioPanel.new()
+	_radio_panel.setup(_settings)
+	_radio_panel.set_music_volume(_settings.music_volume)
+	_radio_panel.visible = false
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.setup(_settings, _radio_panel)
+	_settings_panel.visible = false
+	_settings_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_settings_panel.driving_mode_changed.connect(func(_mode: String) -> void: _apply_driving_mode())
+	_settings_panel.volumes_changed.connect(_on_volumes_changed)
+	layer.add_child(_settings_panel)
+	layer.add_child(_radio_panel)
+	_apply_driving_mode()
 	_map_layer = Control.new()
 	_map_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_layer.visible = false
@@ -549,6 +574,17 @@ func _board_one() -> void:
 	var tween := create_tween()
 	tween.tween_property(walker, "position", door, 1.2)
 	tween.tween_callback(walker.queue_free)
+
+
+func _apply_driving_mode() -> void:
+	var wheel := _settings.driving_mode == GameSettings.MODE_WHEEL
+	_steering_hud.visible = wheel and _view != 1
+	_steer_buttons.visible = not wheel
+
+
+func _on_volumes_changed(sfx: float, music: float) -> void:
+	_horn.volume_db = linear_to_db(maxf(0.0001, sfx))
+	_radio_panel.set_music_volume(music)
 
 
 func _on_booking_done(message: String) -> void:

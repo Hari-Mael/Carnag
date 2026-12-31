@@ -11,6 +11,7 @@ func _init() -> void:
 	test_fuel_and_departure()
 	test_stations_and_belt()
 	test_gearbox()
+	test_radio_and_settings()
 	test_boarding()
 	test_security()
 	test_catalogue()
@@ -390,3 +391,20 @@ func test_auto_gear() -> void:
 	g.toggle_reverse(true)
 	g.auto_select(50.0, 1.0)
 	check(g.is_reverse(), "rapport auto : sans effet en marche arrière")
+
+
+func test_radio_and_settings() -> void:
+	var playlist := RadioPlaylist.new()
+	for index in range(RadioPlaylist.MAX_SONGS):
+		check(playlist.add("Titre %d" % index, "user://radio/%d.mp3" % index), "radio : ajout de la chanson %d" % (index + 1))
+	check(playlist.is_full() and not playlist.add("Trop", "user://radio/x.mp3"), "radio : limite de 10 chansons")
+	check(playlist.replace(2, "Nouvelle", "user://radio/new.ogg") and playlist.title_at(2) == "Nouvelle", "radio : remplacement d'une chanson")
+	check(playlist.remove(0) and playlist.count() == 9, "radio : suppression d'une chanson")
+	check(playlist.add("Encore", "user://radio/e.wav") and playlist.count() == 10, "radio : ajout après suppression")
+	check(not playlist.replace(42, "X", "user://x.mp3") and not playlist.remove(42), "radio : index invalide refusé")
+	var settings := GameSettings.new()
+	check(settings.set_driving_mode(GameSettings.MODE_WHEEL) and settings.driving_mode == GameSettings.MODE_WHEEL, "réglages : mode volant")
+	check(not settings.set_driving_mode("autre"), "réglages : mode inconnu refusé")
+	settings.set_sfx_volume(3.0)
+	settings.set_music_volume(-1.0)
+	check(settings.sfx_volume == 1.0 and settings.music_volume == 0.0, "réglages : volumes bornés entre 0 et 1")
