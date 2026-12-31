@@ -11,46 +11,38 @@ const CLOTHING_COLORS := [
 	Color(0.3, 0.6, 0.4), Color(0.95, 0.95, 0.9), Color(0.3, 0.3, 0.3),
 ]
 
-var _length := 0.0
-var _vehicles: Array = []
-var _walkers: Array = []
+var _path: RoadPath
+var _movers: Array = []
 
 
-func build(length: float) -> void:
-	_length = length
+func build(path: RoadPath) -> void:
+	_path = path
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for index in range(CAR_COUNT):
 		var direction := 1.0 if index % 2 == 0 else -1.0
-		var car := _make_car(rng)
-		car.position = Vector3(LANE_OFFSET * direction, 0.0, -rng.randf_range(0.0, length))
-		car.rotation_degrees = Vector3(0.0, 0.0 if direction < 0.0 else 180.0, 0.0)
-		add_child(car)
-		_vehicles.append({"node": car, "speed": rng.randf_range(10.0, 18.0) * direction})
+		_add_mover(_make_car(rng), rng.randf_range(0.0, path.length), LANE_OFFSET * direction, rng.randf_range(10.0, 18.0) * direction, 0.0 if direction < 0.0 else PI)
 	for _index in range(PEDESTRIAN_COUNT):
-		var walker := _make_person(rng)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		walker.position = Vector3(SIDEWALK_X * side, 0.0, -rng.randf_range(0.0, length))
-		add_child(walker)
-		_walkers.append({"node": walker, "speed": rng.randf_range(0.8, 1.6) * (1.0 if rng.randf() < 0.5 else -1.0)})
+		var walker := _make_person(rng)
+		_add_mover(walker, rng.randf_range(0.0, path.length), SIDEWALK_X * side, rng.randf_range(0.8, 1.6) * (1.0 if rng.randf() < 0.5 else -1.0), 0.0)
+
+
+func _add_mover(node: Node3D, s: float, lateral: float, speed: float, yaw: float) -> void:
+	add_child(node)
+	var mover := {"node": node, "s": s, "lateral": lateral, "speed": speed, "yaw": yaw}
+	_movers.append(mover)
+	_place(mover)
 
 
 func _process(delta: float) -> void:
-	for vehicle in _vehicles:
-		var node: Node3D = vehicle["node"]
-		node.position.z -= float(vehicle["speed"]) * delta
-		_wrap(node)
-	for walker in _walkers:
-		var node: Node3D = walker["node"]
-		node.position.z -= float(walker["speed"]) * delta
-		_wrap(node)
+	for mover in _movers:
+		mover["s"] = wrapf(float(mover["s"]) + float(mover["speed"]) * delta, -WRAP_MARGIN, _path.length + WRAP_MARGIN)
+		_place(mover)
 
 
-func _wrap(node: Node3D) -> void:
-	if node.position.z > WRAP_MARGIN:
-		node.position.z -= _length + WRAP_MARGIN * 2.0
-	elif node.position.z < -_length - WRAP_MARGIN:
-		node.position.z += _length + WRAP_MARGIN * 2.0
+func _place(mover: Dictionary) -> void:
+	(mover["node"] as Node3D).transform = _path.pose(float(mover["s"]), float(mover["lateral"]), 0.06, float(mover["yaw"]))
 
 
 func _make_car(rng: RandomNumberGenerator) -> Node3D:

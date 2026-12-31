@@ -1,0 +1,8 @@
+{
+  "mercedes-sprinter": {"upper": "1b1c1f", "lower": "2a2c30", "accent": "b9bec6", "wall": "3a3c41", "ceiling": "b9bab8", "wheel": "three", "wheel_radius": 0.23, "cluster": "twin_screen", "dial": "f4f6fa", "screen": "flush", "vents": "round", "shifter": "dash", "extras": ["cubbies", "cups"]},
+  "mazda-tct": {"upper": "56595c", "lower": "74777a", "accent": "1c1d1f", "wall": "c9c9c4", "ceiling": "d6d5cf", "wheel": "two", "wheel_radius": 0.27, "cluster": "three_small", "dial": "d8d2b8", "screen": "radio", "vents": "slot", "shifter": "floor_long", "extras": ["engine_hump", "handbrake"]},
+  "hyundai-county": {"upper": "34373c", "lower": "54585e", "accent": "c9ccd1", "wall": "d5d6d8", "ceiling": "e4e4e2", "wheel": "four", "wheel_radius": 0.27, "cluster": "four", "dial": "f0f2f4", "screen": "radio", "vents": "slot", "shifter": "floor_long", "extras": ["switches", "stanchion", "handbrake"]},
+  "renault-master": {"upper": "232427", "lower": "3c3e43", "accent": "8b9098", "wall": "43454a", "ceiling": "b4b5b2", "wheel": "three", "wheel_radius": 0.23, "cluster": "three_orange", "dial": "ff9a2e", "screen": "flush", "vents": "square", "shifter": "console", "extras": ["trays", "clipboard"]},
+  "mazda-bt50": {"upper": "151517", "lower": "2b201a", "accent": "c6c9ce", "wall": "202124", "ceiling": "55565a", "wheel": "three", "wheel_radius": 0.22, "cluster": "twin_screen", "dial": "ff4d4d", "screen": "standing", "vents": "square", "shifter": "floor_4x4", "extras": ["stitching"]},
+  "kia-carnival": {"upper": "17181b", "lower": "c9bca4", "accent": "aeb3bb", "wall": "d8ceb9", "ceiling": "e8e4da", "wheel": "kia", "wheel_radius": 0.22, "cluster": "panorama", "dial": "7fd4ff", "screen": "none", "vents": "wide", "shifter": "rotary", "extras": ["stitching"]}
+}
