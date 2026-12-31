@@ -24,6 +24,7 @@ var _journey_time: float = 0.0
 var _under_repair: bool = false
 var _repair_remaining: float = 0.0
 var _game_over: bool = false
+const MIN_DEPARTURE_PASSENGERS := 5
 var _has_departed: bool = false
 var _boarded: int = 0
 var _month: int = 12
@@ -352,6 +353,10 @@ func board_next() -> bool:
 
 func depart_from_station() -> bool:
 	if _game_over or _has_departed or _current_step != 0:
+		return false
+	var minimum := mini(MIN_DEPARTURE_PASSENGERS, capacity())
+	if _reservations.size() < minimum:
+		log_message.emit("Il faut au moins %d passagers réservés pour partir." % minimum)
 		return false
 	if _boarded < _reservations.size():
 		log_message.emit("Attends que tous les passagers soient à bord.")

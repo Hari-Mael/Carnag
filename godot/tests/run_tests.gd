@@ -364,14 +364,29 @@ func test_gearbox() -> void:
 
 func test_boarding() -> void:
 	var sim := make_sim()
-	sim.book_ticket("Alice", 1, 1, "guichet")
-	sim.book_ticket("Bob", 1, 1, "guichet")
-	check(sim.waiting_to_board() == 2, "gare : deux passagers attendent")
+	for name in ["Alice", "Bob", "Chantal", "Dina"]:
+		sim.book_ticket(name, 1, 1, "guichet")
+	check(not sim.depart_from_station(), "gare : départ refusé avec moins de 5 passagers réservés")
+	sim.book_ticket("Eric", 1, 1, "guichet")
+	check(sim.waiting_to_board() == 5, "gare : cinq passagers attendent")
 	check(not sim.depart_from_station(), "gare : départ refusé tant que tous ne sont pas montés")
-	check(sim.board_next() and sim.boarded_count() == 1, "gare : premier passager monté")
-	check(sim.board_next() and sim.waiting_to_board() == 0, "gare : tous les passagers montés")
+	for _i in range(5):
+		check(sim.board_next(), "gare : passager monté")
 	check(not sim.board_next(), "gare : pas de montée au-delà des réservations")
 	check(sim.depart_from_station() and sim.has_departed(), "gare : départ une fois tous à bord")
 	check(not sim.depart_from_station(), "gare : départ unique")
 	sim.drive(10.0)
 	check(sim.journey_time() > 0.0, "gare : la route commence après le départ")
+
+
+func test_auto_gear() -> void:
+	var g := Gearbox.new()
+	g.auto_select(0.0, 1.0)
+	check(g.gear() == 1, "rapport auto : à l'arrêt, première")
+	g.auto_select(40.0, 1.0)
+	check(g.gear() == 2, "rapport auto : 40 km/h donne le rapport 2")
+	g.auto_select(95.0, 1.0)
+	check(g.gear() == 5, "rapport auto : vitesse élevée donne le 5e rapport")
+	g.toggle_reverse(true)
+	g.auto_select(50.0, 1.0)
+	check(g.is_reverse(), "rapport auto : sans effet en marche arrière")

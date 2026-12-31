@@ -58,3 +58,13 @@ func toggle_reverse(stopped: bool) -> bool:
 	_reverse = not _reverse
 	_gear = 1
 	return true
+
+
+func auto_select(speed_kmh: float, vehicle_factor: float) -> void:
+	if _reverse:
+		return
+	for index in range(GEAR_COUNT):
+		if float(GEAR_MAX_KMH[index]) * vehicle_factor >= speed_kmh:
+			_gear = index + 1
+			return
+	_gear = GEAR_COUNT

@@ -329,6 +329,7 @@ func _build_hud() -> void:
 	layer.add_child(_booking_panel)
 	_booking = BookingPanel.new()
 	_booking.setup(_sim)
+	_booking.booking_done.connect(_on_booking_done)
 	_booking_panel.add_child(_booking)
 
 	_horn = AudioStreamPlayer.new()
@@ -387,7 +388,7 @@ func _build_hud() -> void:
 	var brake_column := VBoxContainer.new()
 	brake_column.add_theme_constant_override("separation", 10)
 	pedals.add_child(brake_column)
-	_add_hold_button(brake_column, "Embrayage", func(pressed: bool) -> void: _gearbox.set_clutch(pressed), Vector2(150.0, 58.0))
+	_add_hold_button(brake_column, "Embrayage", func(pressed: bool) -> void: _on_clutch_changed(pressed), Vector2(150.0, 58.0))
 	_add_hold_button(brake_column, "FREIN", func(pressed: bool) -> void: _brake = pressed, Vector2(150.0, 130.0))
 	var gas_column := VBoxContainer.new()
 	pedals.add_child(gas_column)
@@ -401,9 +402,7 @@ func _build_hud() -> void:
 	gear_lever.offset_top = -120.0
 	gear_lever.offset_bottom = 120.0
 	layer.add_child(gear_lever)
-	_add_gear_button(gear_lever, "V+", func() -> void: _on_shift_pressed(true))
 	_add_gear_button(gear_lever, "R", func() -> void: _on_reverse_pressed())
-	_add_gear_button(gear_lever, "V-", func() -> void: _on_shift_pressed(false))
 
 	_map_layer = Control.new()
 	_map_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -550,6 +549,17 @@ func _board_one() -> void:
 	var tween := create_tween()
 	tween.tween_property(walker, "position", door, 1.2)
 	tween.tween_callback(walker.queue_free)
+
+
+func _on_booking_done(message: String) -> void:
+	if message.begins_with("Réservation confirmée"):
+		_booking_panel.visible = false
+
+
+func _on_clutch_changed(pressed: bool) -> void:
+	_gearbox.set_clutch(pressed)
+	if pressed:
+		_gearbox.auto_select(_speed_kmh, _vehicle_speed_factor)
 
 
 func _on_depart_pressed() -> void:
