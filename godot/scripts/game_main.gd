@@ -31,7 +31,7 @@ var _environment: Environment
 var _sky: Sky3D
 var _gearbox := Gearbox.new()
 var _gear_label_text := ""
-var _speed_big: Label
+var _speed_gauge: SpeedGauge
 var _settings: GameSettings
 var _settings_panel: SettingsPanel
 var _radio_panel: RadioPanel
@@ -85,6 +85,7 @@ func _ready() -> void:
 	_sim.log_message.connect(_on_log_message)
 	_sim.game_over.connect(_on_game_over)
 	_sim.journey_completed.connect(_on_journey_completed)
+	_apply_trip_selection()
 	_total_km = _compute_total_km()
 	_build_environment()
 	_world = Node3D.new()
@@ -93,9 +94,27 @@ func _ready() -> void:
 	_build_bus()
 	_build_camera()
 	_build_hud()
+	_circuit_picker.select(TripSelection.circuit_index)
+	_vehicle_picker.select(TripSelection.vehicle_index)
+	_departure_picker.select(TripSelection.hour_index)
 	_refresh_stations()
 	_refresh_queue()
 	_sync_visuals()
+
+
+func _apply_trip_selection() -> void:
+	var circuits: Array = GameData.circuits()
+	_sim.select_circuit(String(circuits[TripSelection.circuit_index]["id"]))
+	var vehicle: Dictionary = GameData.vehicles()[TripSelection.vehicle_index]
+	_sim.select_vehicle(vehicle)
+	_vehicle_speed_factor = float(vehicle["speed"])
+	_sim.set_start_hour(float(TripSelection.HOURS[TripSelection.hour_index]))
+
+
+func _add_design_hold(parent: Control, button: Button, action: Callable) -> void:
+	button.button_down.connect(action.bind(true))
+	button.button_up.connect(action.bind(false))
+	parent.add_child(button)
 
 
 func _physics_process(delta: float) -> void:
@@ -383,21 +402,16 @@ func _build_hud() -> void:
 	steer_buttons.offset_bottom = -20.0
 	layer.add_child(steer_buttons)
 	_steer_buttons = steer_buttons
-	_add_hold_button(steer_buttons, "◀", func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0, Vector2(132.0, 132.0))
-	_add_hold_button(steer_buttons, "▶", func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0, Vector2(132.0, 132.0))
+	_add_design_hold(steer_buttons, UiRoundButton.create("left", 132.0), func(pressed: bool) -> void: _steer = -1.0 if pressed else 0.0)
+	_add_design_hold(steer_buttons, UiRoundButton.create("right", 132.0), func(pressed: bool) -> void: _steer = 1.0 if pressed else 0.0)
 
-	_speed_big = Label.new()
-	_speed_big.add_theme_font_size_override("font_size", 40)
-	_speed_big.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
-	_speed_big.add_theme_color_override("font_outline_color", Color.BLACK)
-	_speed_big.add_theme_constant_override("outline_size", 6)
-	_speed_big.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_speed_big.offset_left = -120.0
-	_speed_big.offset_right = 120.0
-	_speed_big.offset_top = -92.0
-	_speed_big.offset_bottom = -30.0
-	_speed_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(_speed_big)
+	_speed_gauge = SpeedGauge.new()
+	_speed_gauge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_speed_gauge.offset_left = -130.0
+	_speed_gauge.offset_right = 130.0
+	_speed_gauge.offset_top = -150.0
+	_speed_gauge.offset_bottom = -20.0
+	layer.add_child(_speed_gauge)
 
 	var pedals := HBoxContainer.new()
 	pedals.add_theme_constant_override("separation", 12)
@@ -410,11 +424,11 @@ func _build_hud() -> void:
 	var brake_column := VBoxContainer.new()
 	brake_column.add_theme_constant_override("separation", 10)
 	pedals.add_child(brake_column)
-	_add_hold_button(brake_column, "Embrayage", func(pressed: bool) -> void: _on_clutch_changed(pressed), Vector2(150.0, 58.0))
-	_add_hold_button(brake_column, "FREIN", func(pressed: bool) -> void: _brake = pressed, Vector2(150.0, 130.0))
+	_add_design_hold(brake_column, PedalButton.create("Embrayage", Vector2(150.0, 58.0)), func(pressed: bool) -> void: _on_clutch_changed(pressed))
+	_add_design_hold(brake_column, PedalButton.create("FREIN", Vector2(150.0, 130.0)), func(pressed: bool) -> void: _brake = pressed)
 	var gas_column := VBoxContainer.new()
 	pedals.add_child(gas_column)
-	_add_hold_button(gas_column, "CONDUIRE", func(pressed: bool) -> void: _throttle = pressed, Vector2(170.0, 200.0))
+	_add_design_hold(gas_column, PedalButton.create("CONDUIRE", Vector2(170.0, 200.0)), func(pressed: bool) -> void: _throttle = pressed)
 
 	var gear_lever := VBoxContainer.new()
 	gear_lever.add_theme_constant_override("separation", 6)
@@ -437,7 +451,6 @@ func _build_hud() -> void:
 	_settings_panel.driving_mode_changed.connect(func(_mode: String) -> void: _apply_driving_mode())
 	_settings_panel.volumes_changed.connect(_on_volumes_changed)
 	layer.add_child(_settings_panel)
-	layer.add_child(_radio_panel)
 	_mini_radio = MiniRadio.new()
 	_mini_radio.setup(_radio_panel, _settings.music_volume)
 	_mini_radio.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -828,7 +841,7 @@ func _sync_visuals() -> void:
 	_labels["fuel"].text = "Carburant : %.1f / %.0f L (%.0f %%)" % [_sim.fuel_liters(), _sim.fuel_reservoir(), _sim.fuel()]
 	_labels["health"].text = "État : %.0f %%" % _sim.health()
 	_labels["speed"].text = "Vitesse : %d km/h" % int(_speed_kmh)
-	_speed_big.text = "%d km/h" % int(_speed_kmh)
+	_speed_gauge.set_values(_speed_kmh, _gearbox.max_speed_kmh(_vehicle_speed_factor))
 	if _sim.has_departed():
 		_labels["gare"].text = "En route · %d à bord" % _sim.boarded_count()
 	else:
@@ -857,6 +870,8 @@ func _sync_visuals() -> void:
 
 
 func _on_log_message(message: String) -> void:
+	if _journal == null:
+		return
 	_log_lines.append(message)
 	while _log_lines.size() > JOURNAL_LINES:
 		_log_lines.pop_front()
