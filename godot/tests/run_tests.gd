@@ -11,6 +11,7 @@ func _init() -> void:
 	test_fuel_and_departure()
 	test_stations_and_belt()
 	test_gearbox()
+	test_boarding()
 	test_security()
 	test_catalogue()
 	test_progression()
@@ -359,3 +360,18 @@ func test_gearbox() -> void:
 	check(g.max_speed_kmh(1.0) == Gearbox.REVERSE_MAX_KMH, "boîte : vitesse max en marche arrière")
 	g.set_clutch(false)
 	check(g.toggle_reverse(true) and not g.is_reverse(), "boîte : retour en marche avant")
+
+
+func test_boarding() -> void:
+	var sim := make_sim()
+	sim.book_ticket("Alice", 1, 1, "guichet")
+	sim.book_ticket("Bob", 1, 1, "guichet")
+	check(sim.waiting_to_board() == 2, "gare : deux passagers attendent")
+	check(not sim.depart_from_station(), "gare : départ refusé tant que tous ne sont pas montés")
+	check(sim.board_next() and sim.boarded_count() == 1, "gare : premier passager monté")
+	check(sim.board_next() and sim.waiting_to_board() == 0, "gare : tous les passagers montés")
+	check(not sim.board_next(), "gare : pas de montée au-delà des réservations")
+	check(sim.depart_from_station() and sim.has_departed(), "gare : départ une fois tous à bord")
+	check(not sim.depart_from_station(), "gare : départ unique")
+	sim.drive(10.0)
+	check(sim.journey_time() > 0.0, "gare : la route commence après le départ")

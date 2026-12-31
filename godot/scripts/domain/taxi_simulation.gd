@@ -25,6 +25,7 @@ var _under_repair: bool = false
 var _repair_remaining: float = 0.0
 var _game_over: bool = false
 var _has_departed: bool = false
+var _boarded: int = 0
 var _month: int = 12
 var _segment_incident_done: bool = false
 var _driver := DriverRules.new()
@@ -284,6 +285,7 @@ func select_circuit(circuit_id: String) -> bool:
 	_repair_remaining = 0.0
 	_game_over = false
 	_has_departed = false
+	_boarded = 0
 	_segment_incident_done = false
 	_driver = DriverRules.new()
 	_reservations.clear()
@@ -325,6 +327,37 @@ func book_ticket(passenger_name: String, days: int, destination_index: int, meth
 	_reservations.append({"name": clean_name, "days": days, "price": price, "dest": destination_index, "method": method_id})
 	_money += price
 	log_message.emit("Voasoratra : %s, %d Ar, %s, arrivée à %s." % [clean_name, price, GameData.purchase_label(method_id), String(c[destination_index]["name"])])
+	return true
+
+
+func has_departed() -> bool:
+	return _has_departed
+
+
+func boarded_count() -> int:
+	return _boarded
+
+
+func waiting_to_board() -> int:
+	return maxi(0, _reservations.size() - _boarded)
+
+
+func board_next() -> bool:
+	if _game_over or _has_departed or _current_step != 0 or _boarded >= _reservations.size():
+		return false
+	_boarded += 1
+	log_message.emit("Passager à bord : %s." % String(_reservations[_boarded - 1]["name"]))
+	return true
+
+
+func depart_from_station() -> bool:
+	if _game_over or _has_departed or _current_step != 0:
+		return false
+	if _boarded < _reservations.size():
+		log_message.emit("Attends que tous les passagers soient à bord.")
+		return false
+	_has_departed = true
+	log_message.emit("Départ de la gare à %02dh%02d." % [int(clock_hour()), int(fmod(clock_hour() * 60.0, 60.0))])
 	return true
 
 
