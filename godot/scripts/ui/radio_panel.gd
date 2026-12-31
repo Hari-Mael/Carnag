@@ -12,6 +12,8 @@ var _status: Label
 var _dialog: FileDialog
 var _pending_index := -1
 var _current := -1
+var _shuffle := false
+var _repeat := false
 
 
 func setup(settings: GameSettings) -> void:
@@ -38,6 +40,7 @@ func setup(settings: GameSettings) -> void:
 	box.add_child(_status)
 	_player = AudioStreamPlayer.new()
 	add_child(_player)
+	_player.finished.connect(_on_song_finished)
 	_dialog = FileDialog.new()
 	_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -166,3 +169,56 @@ func _remove(index: int) -> void:
 		_settings.save_file()
 		_status.text = "Chanson supprimée."
 		refresh()
+
+
+func toggle_playback() -> void:
+	_toggle()
+
+
+func next_song() -> void:
+	_step(1)
+
+
+func previous_song() -> void:
+	_step(-1)
+
+
+func set_shuffle(enabled: bool) -> void:
+	_shuffle = enabled
+
+
+func set_repeat(enabled: bool) -> void:
+	_repeat = enabled
+
+
+func is_shuffle() -> bool:
+	return _shuffle
+
+
+func is_repeat() -> bool:
+	return _repeat
+
+
+func is_playing() -> bool:
+	return _player.playing and not _player.stream_paused
+
+
+func current_title() -> String:
+	return _settings.playlist.title_at(_current) if _current >= 0 else "Aucune chanson"
+
+
+func set_volume(value: float) -> void:
+	_settings.set_music_volume(value)
+	_settings.save_file()
+	set_music_volume(_settings.music_volume)
+
+
+func _on_song_finished() -> void:
+	if _settings.playlist.count() == 0:
+		return
+	if _repeat and _current >= 0:
+		_play(_current)
+	elif _shuffle and _settings.playlist.count() > 1:
+		_play(randi() % _settings.playlist.count())
+	else:
+		_step(1)
