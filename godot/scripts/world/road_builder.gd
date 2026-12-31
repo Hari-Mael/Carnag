@@ -18,12 +18,13 @@ func build(length: float) -> void:
 	var extended := length + 60.0
 	var road_mesh := _add_box(Vector3(ROAD_WIDTH, 0.06, extended), Vector3(0.0, 0.03, -length * 0.5), ROAD_COLOR)
 	road_mesh.material_override = SurfaceTextures.asphalt()
-	(road_mesh.material_override as StandardMaterial3D).uv1_scale = Vector3(1.0, extended / 10.0, 1.0)
 	for side in [-1.0, 1.0]:
 		var sidewalk_x: float = side * (ROAD_WIDTH * 0.5 + SIDEWALK_WIDTH * 0.5)
 		var walk := _add_box(Vector3(SIDEWALK_WIDTH, SIDEWALK_HEIGHT, extended), Vector3(sidewalk_x, SIDEWALK_HEIGHT * 0.5, -length * 0.5), SIDEWALK_COLOR)
-		walk.material_override = WorldKit.textured("paving", Color("a7a29a"), 2.4)
+		walk.material_override = WorldKit.textured("paving", Color("8f8b84"), 2.4)
 	_build_center_dashes(length)
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(0.15, 0.02, extended), Vector3(side * 4.55, 0.065, -length * 0.5), LINE_WHITE)
 	_build_curbs(length)
 
 

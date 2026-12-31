@@ -1,8 +1,6 @@
 class_name CityBuilder
 extends Node3D
 
-const GLASS_TINTS := [Color("3f78b8"), Color("2f8f9c"), Color("5a6f8f"), Color("7aa7cf")]
-const WALL_TINTS := [Color("e9e2d3"), Color("d8d4cc"), Color("c9a98a"), Color("b9c4cc"), Color("efe9df")]
 const SHOP_NAMES := ["HOTELY", "ÉPICERIE", "PHARMACIE", "BOULANGERIE", "MOBILE MONEY", "QUINCAILLERIE", "COIFFURE", "BANQUE"]
 const POLE_COLOR := Color(0.3, 0.3, 0.32)
 const SIDEWALK_EDGE_X := 6.5
@@ -14,7 +12,7 @@ func build_city(city_name: String, z: float, important: bool) -> void:
 	rng.seed = hash(city_name)
 	var blocks := 4 if important else 3
 	for side in [-1.0, 1.0]:
-		var paving := WorldKit.textured("paving", Color("b9b4aa"), 3.0)
+		var paving := WorldKit.textured("paving", Color("807a70"), 3.0)
 		WorldKit.box(self, Vector3(34.0, 0.05, blocks * 2 * BLOCK_SPACING + 8.0), Vector3(side * 24.4, 0.025, z), paving)
 		for index in range(-blocks, blocks):
 			var block_z := z + (index + 0.5) * BLOCK_SPACING
@@ -49,29 +47,37 @@ func build_station_sign(z: float, text: String) -> Label3D:
 
 
 func _build_block(rng: RandomNumberGenerator, side: float, z: float) -> void:
+	var pick := rng.randf()
+	if pick < 0.5:
+		var asset: String = ["brick_apartment_building", "brick_apartment_building", "hospital_building", "supermarket_building"][rng.randi() % 4]
+		var height := {"brick_apartment_building": 17.0, "hospital_building": 15.0, "supermarket_building": 6.0}[asset] as float
+		var building := WorldKit.model(self, asset, Vector3.ZERO, height, -90.0 * side, 260.0)
+		var size := WorldKit.model_size(asset)
+		var factor := height / size.y
+		var fit := minf(1.0, 13.0 / (size.x * factor))
+		building.scale = Vector3.ONE * fit
+		building.position = Vector3(side * (11.0 + size.z * factor * fit * 0.5), 0.0, z)
+		return
 	var width := rng.randf_range(7.0, 9.0)
 	var depth := rng.randf_range(10.5, 12.5)
 	var x := side * (11.0 + width * 0.5)
 	var face_x := side * 10.9
-	var height := rng.randi_range(3, 7) * 3.2
-	if rng.randf() < 0.45:
-		_build_tower(rng, Vector3(x, 0.0, z), height + 8.0, width)
-	else:
-		var tint: Color = WALL_TINTS[rng.randi() % WALL_TINTS.size()]
-		WorldKit.box(self, Vector3(width, height, depth), Vector3(x, height * 0.5, z), WorldKit.textured("office", tint, 3.2))
-		WorldKit.box(self, Vector3(width + 0.4, 0.5, depth + 0.4), Vector3(x, height + 0.25, z), WorldKit.flat(tint.darkened(0.2)))
-		WorldKit.box(self, Vector3(1.8, 1.2, 2.4), Vector3(x, height + 1.0, z), WorldKit.flat(Color("8d939c")))
-	var accent := Color.from_hsv(rng.randf(), 0.75, 0.8)
-	WorldKit.box(self, Vector3(0.12, 2.7, depth * 0.86), Vector3(face_x + side * 0.02, 1.35, z), WorldKit.textured("glass", Color("274b63"), 2.4))
+	var height := rng.randi_range(4, 8) * 3.2
+	var skin: String = ["office", "glass", "tower"][rng.randi() % 3]
+	WorldKit.box(self, Vector3(width, height, depth), Vector3(x, height * 0.5, z), WorldKit.textured(skin, Color.WHITE, 12.8))
+	WorldKit.box(self, Vector3(width + 0.4, 0.5, depth + 0.4), Vector3(x, height + 0.25, z), WorldKit.flat(Color("c9c6bf")))
+	WorldKit.box(self, Vector3(1.8, 1.2, 2.4), Vector3(x, height + 1.0, z), WorldKit.flat(Color("8d939c")))
+	var accent := Color.from_hsv(rng.randf(), 0.65, 0.65)
+	WorldKit.box(self, Vector3(0.12, 2.7, depth * 0.86), Vector3(face_x + side * 0.02, 1.35, z), WorldKit.textured("glass", Color.WHITE, 4.0))
 	WorldKit.box(self, Vector3(1.3, 0.18, depth * 0.9), Vector3(face_x - side * 0.6, 2.95, z), WorldKit.flat(accent))
 	WorldKit.box(self, Vector3(0.14, 0.9, depth * 0.6), Vector3(face_x - side * 0.05, 3.6, z), WorldKit.flat(accent.darkened(0.35)))
 	WorldKit.text(self, SHOP_NAMES[rng.randi() % SHOP_NAMES.size()], Vector3(face_x - side * 0.15, 3.6, z), 64, Color.WHITE, -90.0 * side)
 
 
 func _build_tower(rng: RandomNumberGenerator, base: Vector3, height: float, width: float) -> void:
-	var glass := WorldKit.textured("glass", GLASS_TINTS[rng.randi() % GLASS_TINTS.size()], 3.2)
-	WorldKit.box(self, Vector3(width, height, width), base + Vector3(0, height * 0.5, 0), glass)
-	WorldKit.box(self, Vector3(width * 0.7, height * 0.16, width * 0.7), base + Vector3(0, height * 1.08, 0), glass)
+	var skin := WorldKit.textured("tower" if rng.randf() < 0.5 else "glass", Color.WHITE, 16.0)
+	WorldKit.box(self, Vector3(width, height, width), base + Vector3(0, height * 0.5, 0), skin)
+	WorldKit.box(self, Vector3(width * 0.7, height * 0.16, width * 0.7), base + Vector3(0, height * 1.08, 0), skin)
 	WorldKit.box(self, Vector3(width + 0.3, 0.6, width + 0.3), base + Vector3(0, height, 0), WorldKit.flat(Color("e6e9ee")))
 
 

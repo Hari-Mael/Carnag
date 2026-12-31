@@ -23,7 +23,7 @@ func build(region_name: String, z: float, seed_text: String, houses_per_side: in
 	rng.seed = hash(seed_text)
 	var spacing := 9.5
 	for side in [-1.0, 1.0]:
-		var soil := WorldKit.textured("soil", Color(String(style["ground"])), 5.0)
+		var soil := WorldKit.textured("soil", Color(String(style["ground"])).darkened(0.22), 5.0)
 		WorldKit.box(self, Vector3(26.0, 0.04, houses_per_side * spacing + 8.0), Vector3(side * 20.4, 0.02, z), soil)
 		for index in range(houses_per_side):
 			var at := Vector3(side * rng.randf_range(12.0, 15.0), 0.0, z + (index - (houses_per_side - 1) * 0.5) * spacing + rng.randf_range(-1.2, 1.2))
@@ -35,6 +35,9 @@ func build(region_name: String, z: float, seed_text: String, houses_per_side: in
 			_wall(side, z, houses_per_side * spacing)
 		if features.has("cactus"):
 			_cactus_fence(side, z, houses_per_side * spacing, rng)
+	for index in range(houses_per_side * 6):
+		var edge := -1.0 if index % 2 == 0 else 1.0
+		WorldKit.tuft(self, Vector3(edge * rng.randf_range(8.0, 11.0), 0.0, z + rng.randf_range(-0.5, 0.5) * houses_per_side * spacing), rng)
 	if features.has("zebu"):
 		for index in range(3):
 			_zebu(Vector3(rng.randf_range(9.0, 10.5), 0.0, z + 7.0 + index * 2.8), rng)

@@ -88,68 +88,98 @@ func _look() -> Dictionary:
 	return STYLE_LOOK.get(_style, STYLE_LOOK["coach"])
 
 
+func eye_position() -> Vector3:
+	return Vector3(-0.42, 2.05, _front + 1.65)
+
+
+func _leather(color: Color) -> StandardMaterial3D:
+	return WorldKit.flat(color, 0.55)
+
+
+func _solid(size: Vector3, pos: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	return WorldKit.box(self, size, pos, material, rotation)
+
+
 func _build_shell() -> void:
 	var look := _look()
 	var half_w := _width * 0.5
 	var half_l := _length * 0.5
-	_box(Vector3(_width - 0.1, 0.06, _length - 0.6), Vector3(0.0, 0.06, 0.0), look["floor"])
-	_box(Vector3(_width - 0.1, 0.05, _length - 0.6), Vector3(0.0, _height - 0.1, 0.0), look["ceiling"])
+	var trim := _leather(Color("2b2c30"))
+	_solid(Vector3(_width - 0.1, 0.06, _length - 0.6), Vector3(0.0, 0.06, 0.0), WorldKit.textured("asphalt", Color("34343a"), 1.0))
+	_solid(Vector3(_width - 0.1, 0.05, _length - 1.6), Vector3(0.0, 2.72, 0.5), _leather(look["ceiling"]))
 	for side in [-1.0, 1.0]:
-		_box(Vector3(0.05, 0.85, _length - 0.8), Vector3(side * (half_w - 0.12), 0.5, 0.0), look["wall"])
-		_box(Vector3(0.05, 0.6, _length - 0.8), Vector3(side * (half_w - 0.12), _height - 0.6, 0.0), look["ceiling"])
-	if _style == "van":
-		_box(Vector3(_width - 0.2, 0.02, 0.9), Vector3(0.0, _height - 0.11, -half_l + 2.2), Color(0.92, 0.92, 0.9))
-	_box(Vector3(_width - 0.2, 0.05, 0.04), Vector3(0.0, 0.92, half_l - 0.3), look["wall"])
+		var wall_x: float = side * (half_w - 0.1)
+		_solid(Vector3(0.07, 1.25, _length - 0.8), Vector3(wall_x, 0.7, 0.0), _leather(look["wall"]))
+		_solid(Vector3(0.09, 0.09, _length - 0.8), Vector3(wall_x, 1.36, 0.0), trim)
+		_solid(Vector3(0.07, 0.28, _length - 0.8), Vector3(wall_x, 2.58, 0.0), _leather(look["ceiling"]))
+		_solid(Vector3(0.08, 1.5, 0.1), Vector3(wall_x * 0.98, 2.0, _front - 0.12), trim, Vector3(24.0, 0.0, 0.0))
+		for pillar in range(1, int(_length / 1.3)):
+			_solid(Vector3(0.08, 1.2, 0.09), Vector3(wall_x, 1.96, _front + pillar * 1.3), trim)
+		_solid(Vector3(0.04, 0.14, 0.24), Vector3(wall_x - side * 0.02, 1.62, _front + 0.25), WorldKit.flat(Color("17181b"), 0.2))
+	_solid(Vector3(_width - 0.15, 0.14, 0.14), Vector3(0.0, 2.7, _front + 0.2), trim)
+	_solid(Vector3(0.34, 0.11, 0.05), Vector3(0.1, 2.52, _front + 0.3), WorldKit.flat(Color("17181b"), 0.3))
+	_solid(Vector3(0.3, 0.08, 0.01), Vector3(0.1, 2.52, _front + 0.33), WorldKit.flat(Color("8fb7d6"), 0.05))
+	_solid(Vector3(_width - 0.2, 1.2, 0.05), Vector3(0.0, 0.7, half_l - 0.3), _leather(look["wall"]))
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0.0, 2.45, _front + 1.3)
+	lamp.light_energy = 0.5
+	lamp.omni_range = 3.5
+	add_child(lamp)
 
 
 func _build_dashboard() -> void:
 	var look := _look()
-	var top := 1.25
-	if _style == "leather":
-		_box(Vector3(_width - 0.2, 0.45, 0.55), Vector3(0.0, top, _front + 0.15), look["dash"])
-		_box(Vector3(0.5, 0.36, 0.05), Vector3(0.0, top + 0.1, _front - 0.14), Color(0.05, 0.05, 0.06))
-		_box(Vector3(0.36, 0.7, 0.45), Vector3(0.0, 0.7, _front + 1.45), Color(0.2, 0.18, 0.16))
-	elif _style == "pickup":
-		_box(Vector3(_width - 0.15, 0.4, 0.55), Vector3(0.0, top, _front + 0.15), look["dash"])
-		_box(Vector3(_width - 0.2, 0.04, 0.12), Vector3(0.0, top + 0.22, _front + 0.2), Color(0.55, 0.55, 0.58))
-	else:
-		_box(Vector3(_width - 0.2, 0.5, 0.5), Vector3(0.0, top, _front + 0.15), look["dash"])
-		_box(Vector3(0.6, 0.2, 0.25), Vector3(0.0, top + 0.2, _front - 0.02), Color(0.08, 0.08, 0.09))
+	var top := 1.28
+	var shell := _leather(look["dash"])
+	var black := WorldKit.flat(Color("101114"), 0.25)
+	var chrome := WorldKit.flat(Color("c4c8cf"), 0.15)
+	_solid(Vector3(_width - 0.2, 0.42, 0.5), Vector3(0.0, top - 0.1, _front + 0.05), shell)
+	WorldKit.cylinder(self, 0.11, 0.11, _width - 0.2, Vector3(0.0, top + 0.09, _front + 0.3), shell, Vector3(0, 0, 90))
+	_solid(Vector3(_width - 0.22, 0.025, 0.02), Vector3(0.0, top - 0.02, _front + 0.315), chrome)
+	_solid(Vector3(0.82, 0.24, 0.05), Vector3(-0.42, top + 0.27, _front + 0.2), black, Vector3(-8, 0, 0))
+	WorldKit.cylinder(self, 0.07, 0.07, 0.86, Vector3(-0.42, top + 0.4, _front + 0.2), shell, Vector3(0, 0, 90))
+	_speed_needle = _gauge(Vector3(-0.66, top + 0.27, _front + 0.245), Color("e8ecf4"))
+	_fuel_needle = _gauge(Vector3(-0.42, top + 0.27, _front + 0.245), Color("ffc233"))
+	_health_needle = _gauge(Vector3(-0.18, top + 0.27, _front + 0.245), Color("35b8ff"))
+	_solid(Vector3(0.36, 0.23, 0.04), Vector3(0.27, top + 0.16, _front + 0.34), black, Vector3(-10, 0, 0))
+	_solid(Vector3(0.31, 0.18, 0.01), Vector3(0.27, top + 0.16, _front + 0.365), WorldKit.flat(Color("2e7fd0"), 0.1), Vector3(-10, 0, 0))
+	for x in [-0.95, 0.62, 0.95]:
+		for slat in range(3):
+			_solid(Vector3(0.18, 0.012, 0.01), Vector3(x * _width / 2.2, top - 0.1 - slat * 0.035, _front + 0.31), chrome)
 	_steering = Node3D.new()
-	_steering.position = Vector3(-0.42, top + 0.45, _front + 0.35)
+	_steering.position = Vector3(-0.42, top + 0.02, _front + 0.62)
 	add_child(_steering)
-	var wheel := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.1
-	torus.outer_radius = 0.2
-	wheel.mesh = torus
-	wheel.material_override = _material(Color(0.08, 0.08, 0.08))
-	_steering.add_child(wheel)
-	_box(Vector3(0.07, 0.4, 0.07), Vector3(-0.42, top + 0.25, _front + 0.2), Color(0.2, 0.2, 0.22))
-	_speed_needle = _gauge(Vector3(-0.05, top + 0.22, _front - 0.02), Color(0.95, 0.95, 0.95))
-	_fuel_needle = _gauge(Vector3(0.28, top + 0.22, _front - 0.02), Color(0.95, 0.85, 0.3))
-	_health_needle = _gauge(Vector3(0.6, top + 0.22, _front - 0.02), Color(0.5, 0.85, 0.95))
+	var wheel := TorusMesh.new()
+	wheel.inner_radius = 0.2
+	wheel.outer_radius = 0.255
+	wheel.rings = 48
+	WorldKit.add(_steering, wheel, Vector3.ZERO, _leather(Color("151619")))
+	for angle in [0.0, 130.0, 230.0]:
+		var spoke := Vector3(0, 0, 0.11).rotated(Vector3.UP, deg_to_rad(angle + 90.0))
+		WorldKit.box(_steering, Vector3(0.055, 0.025, 0.23), spoke, black, Vector3(0, angle + 90.0, 0))
+	WorldKit.cylinder(_steering, 0.075, 0.065, 0.05, Vector3.ZERO, shell)
+	WorldKit.cylinder(self, 0.045, 0.045, 0.45, Vector3(-0.42, top - 0.08, _front + 0.45), black, Vector3(55, 0, 0))
+	WorldKit.cylinder(self, 0.02, 0.015, 0.5, Vector3(0.05, 1.0, _front + 0.75), chrome, Vector3(-15, 0, 0))
+	WorldKit.sphere(self, 0.055, 0.11, Vector3(0.05, 1.25, _front + 0.68), black)
 
 
-func _gauge(pos: Vector3, face_color: Color) -> Node3D:
+func _gauge(pos: Vector3, accent: Color) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.position = pos
 	add_child(pivot)
-	var disc := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.13
-	cylinder.bottom_radius = 0.13
-	cylinder.height = 0.02
-	disc.mesh = cylinder
-	disc.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	disc.material_override = _material(face_color)
-	pivot.add_child(disc)
+	var chrome := WorldKit.flat(Color("aeb4bd"), 0.15)
+	WorldKit.cylinder(pivot, 0.098, 0.098, 0.016, Vector3.ZERO, chrome, Vector3(90, 0, 0))
+	WorldKit.cylinder(pivot, 0.086, 0.086, 0.02, Vector3(0.0, 0.0, 0.002), WorldKit.flat(Color("0b0c0f"), 0.3), Vector3(90, 0, 0))
+	for tick in range(10):
+		var angle := deg_to_rad(-GAUGE_SWEEP_DEGREES * 0.5 + tick * GAUGE_SWEEP_DEGREES / 9.0)
+		var offset := Vector3(sin(angle) * 0.07, cos(angle) * 0.07, 0.013)
+		WorldKit.box(pivot, Vector3(0.006, 0.02, 0.002), offset, _material(accent), Vector3(0, 0, -rad_to_deg(angle)))
 	var holder := Node3D.new()
 	var needle := MeshInstance3D.new()
 	var needle_box := BoxMesh.new()
-	needle_box.size = Vector3(0.02, 0.11, 0.02)
+	needle_box.size = Vector3(0.012, 0.075, 0.01)
 	needle.mesh = needle_box
-	needle.position = Vector3(0.0, 0.055, -0.02)
+	needle.position = Vector3(0.0, 0.032, 0.018)
 	needle.material_override = _material(Color(0.9, 0.1, 0.1))
 	holder.add_child(needle)
 	pivot.add_child(holder)
@@ -185,17 +215,15 @@ func _seat_positions(capacity: int) -> Array:
 
 
 func _build_seats(capacity: int) -> void:
-	var look := _look()
 	for pos in _seat_positions(capacity):
 		var base_pos: Vector3 = pos
-		_box(Vector3(0.42, 0.12, 0.42), base_pos, look["seat"])
-		_box(Vector3(0.42, 0.5, 0.08), base_pos + Vector3(0.0, 0.3, -0.25), look["seat"])
+		WorldKit.model(self, "car_front_seat", Vector3(base_pos.x, 0.09, base_pos.z), 1.25, 180.0, 40.0).scale = Vector3(0.75, 1.0, 0.9)
 		var head := MeshInstance3D.new()
 		var sphere := SphereMesh.new()
 		sphere.radius = 0.13
-		sphere.height = 0.26
+		sphere.height = 0.28
 		head.mesh = sphere
-		head.position = base_pos + Vector3(0.0, 0.75, -0.25)
+		head.position = base_pos + Vector3(0.0, 0.95, -0.02)
 		head.visible = false
 		add_child(head)
 		_seats.append({"head": head})

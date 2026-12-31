@@ -4,7 +4,14 @@ extends RefCounted
 const TEXTURE_SIZE := 64
 const VIEW_DISTANCE := 260.0
 
+const PHOTOS := {
+	"brick": "Bricks001", "planks": "planks", "thatch": "thatch", "tile": "tiles", "shingle": "planks",
+	"soil": "soil", "sand": "sand", "paving": "paving", "asphalt": "asphalt", "grass": "grass",
+	"glass": "Facade006", "tower": "Facade018A", "office": "Facade001",
+}
+
 static var _materials := {}
+static var _scenes := {}
 
 
 static func flat(color: Color, roughness: float = 0.85) -> StandardMaterial3D:
@@ -21,7 +28,12 @@ static func textured(pattern: String, color: Color, metres: float) -> StandardMa
 	var key := "%s %s %s" % [pattern, color.to_html(), metres]
 	if not _materials.has(key):
 		var material := StandardMaterial3D.new()
-		material.albedo_texture = ImageTexture.create_from_image(_image(pattern, color))
+		if PHOTOS.has(pattern):
+			var photo: Texture2D = load("res://textures/%s.jpg" % PHOTOS[pattern])
+			material.albedo_texture = photo
+			material.albedo_color = _tint(photo, color)
+		else:
+			material.albedo_texture = ImageTexture.create_from_image(_image(pattern, color))
 		material.uv1_triplanar = true
 		material.uv1_world_triplanar = true
 		material.uv1_scale = Vector3.ONE / metres
@@ -29,6 +41,47 @@ static func textured(pattern: String, color: Color, metres: float) -> StandardMa
 		material.metallic = 0.35 if pattern == "glass" else 0.0
 		_materials[key] = material
 	return _materials[key]
+
+
+static func _tint(photo: Texture2D, target: Color) -> Color:
+	if target == Color.WHITE:
+		return Color.WHITE
+	var sample := photo.get_image()
+	if sample.is_compressed():
+		sample.decompress()
+	sample.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+	var average := sample.get_pixel(0, 0)
+	return Color(
+		minf(target.r / maxf(average.r, 0.05), 1.5),
+		minf(target.g / maxf(average.g, 0.05), 1.5),
+		minf(target.b / maxf(average.b, 0.05), 1.5))
+
+
+static func model(parent: Node3D, asset: String, at: Vector3, target_height: float, yaw: float = 0.0, view_distance: float = 170.0) -> Node3D:
+	var path := "res://models/scenery/%s.glb" % asset
+	if not _scenes.has(asset):
+		var scene: PackedScene = load(path)
+		var probe: Node3D = scene.instantiate()
+		_scenes[asset] = {"scene": scene, "bounds": VehicleBuilder._local_bounds(probe)}
+		probe.free()
+	var bounds: AABB = _scenes[asset]["bounds"]
+	var holder := Node3D.new()
+	var instance: Node3D = _scenes[asset]["scene"].instantiate()
+	var factor := target_height / maxf(bounds.size.y, 0.01)
+	var centre := bounds.get_center()
+	instance.scale = Vector3.ONE * factor
+	instance.position = Vector3(-centre.x, -bounds.position.y, -centre.z) * factor
+	holder.position = at
+	holder.rotation_degrees.y = yaw
+	holder.add_child(instance)
+	parent.add_child(holder)
+	for mesh in holder.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).visibility_range_end = view_distance
+	return holder
+
+
+static func model_size(asset: String) -> Vector3:
+	return (_scenes[asset]["bounds"] as AABB).size
 
 
 static func _image(pattern: String, color: Color) -> Image:
@@ -134,41 +187,36 @@ static func text(parent: Node3D, value: String, at: Vector3, font_size: int, col
 
 
 static func tree(parent: Node3D, kind: String, at: Vector3, rng: RandomNumberGenerator) -> void:
-	var trunk := flat(Color("6b4a31"))
-	var leaf := flat(Color("3f8a35").darkened(rng.randf_range(0.0, 0.25)))
-	var height := rng.randf_range(5.0, 7.0)
+	var leaf := flat(Color("3f8a35"))
+	var yaw := rng.randf_range(0.0, 360.0)
+	var height := rng.randf_range(5.5, 7.5)
 	match kind:
 		"cypress":
-			cylinder(parent, 0.18, 0.14, 1.2, at + Vector3(0, 0.6, 0), trunk)
-			sphere(parent, 0.75, 4.2, at + Vector3(0, 3.0, 0), leaf)
+			model(parent, "pine_tree", at, height, yaw)
 		"palm":
-			cylinder(parent, 0.3, 0.16, height, at + Vector3(0, height * 0.5, 0), trunk)
-			for index in range(8):
-				var yaw := index * 45.0
-				box(parent, Vector3(0.5, 0.06, 2.8), at + Vector3(0, height - 0.2, 0) + Vector3(0, 0, 1.3).rotated(Vector3.UP, deg_to_rad(yaw)), leaf, Vector3(16, yaw, 0))
+			model(parent, "coconut_palm_tree" if rng.randf() < 0.65 else "date_palm_tree", at, height + 1.0, yaw)
 		"ravinala":
-			cylinder(parent, 0.28, 0.22, height * 0.6, at + Vector3(0, height * 0.3, 0), trunk)
+			cylinder(parent, 0.28, 0.22, height * 0.6, at + Vector3(0, height * 0.3, 0), textured("planks", Color("7a5c40"), 1.0))
 			for index in range(-5, 6):
 				var tilt := index * 15.0
 				var direction := Vector3(0, 1, 0).rotated(Vector3.FORWARD, deg_to_rad(tilt))
 				box(parent, Vector3(0.09, 2.2, 0.09), at + Vector3(0, height * 0.6, 0) + direction * 1.1, leaf, Vector3(0, 0, tilt))
 				sphere(parent, 0.34, 1.8, at + Vector3(0, height * 0.6, 0) + direction * 2.7, leaf).rotation_degrees.z = tilt
 		"baobab":
-			var bark := flat(Color("a58d78"))
+			var bark := textured("soil", Color("a58d78"), 2.0)
 			cylinder(parent, 1.3, 0.85, height, at + Vector3(0, height * 0.5, 0), bark)
 			for index in range(5):
-				var direction := Vector3(0.7, 0.7, 0).rotated(Vector3.UP, index * TAU / 5.0)
-				sphere(parent, 0.9, 0.9, at + Vector3(0, height, 0) + direction * 1.6, leaf)
-				cylinder(parent, 0.2, 0.1, 1.8, at + Vector3(0, height + 0.5, 0) + direction * 0.7, bark, Vector3(0, -rad_to_deg(index * TAU / 5.0), -45))
+				var angle := index * TAU / 5.0
+				var direction := Vector3(0.7, 0.7, 0).rotated(Vector3.UP, angle)
+				cylinder(parent, 0.2, 0.1, 1.8, at + Vector3(0, height + 0.5, 0) + direction * 0.7, bark, Vector3(0, rad_to_deg(angle), -45))
+			model(parent, "tree_small_02", at + Vector3(0, height, 0), 3.0, yaw)
 		"spiny":
-			var stem := flat(Color("7f8f5a"))
-			for index in range(5):
-				var lean := rng.randf_range(-22.0, 22.0)
-				var length := rng.randf_range(3.0, 5.5)
-				cylinder(parent, 0.11, 0.04, length, at + Vector3(index * 0.18 - 0.4, length * 0.45, rng.randf_range(-0.4, 0.4)), stem, Vector3(0, 0, lean))
+			model(parent, "quiver_tree_01", at, height - 1.5, yaw)
 		"eucalyptus":
-			cylinder(parent, 0.22, 0.12, height, at + Vector3(0, height * 0.5, 0), flat(Color("b5a48c")))
-			sphere(parent, 1.1, 3.6, at + Vector3(0, height, 0), flat(Color("5d8a62")))
+			model(parent, "tree_small_02", at, height + 2.0, yaw)
 		_:
-			cylinder(parent, 0.25, 0.2, 2.6, at + Vector3(0, 1.3, 0), trunk)
-			sphere(parent, 1.7, 2.9, at + Vector3(0, 3.6, 0), leaf)
+			model(parent, "jacaranda_tree" if rng.randf() < 0.4 else "tree_small_02", at, height, yaw)
+
+
+static func tuft(parent: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
+	model(parent, "wild_grass_clump", at, rng.randf_range(0.45, 0.8), rng.randf_range(0.0, 360.0), 70.0)

@@ -139,9 +139,15 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_toast_time -= delta
 	_toast.visible = _toast_time > 0.0
-	var offset: Vector3 = VIEW_OFFSETS[_view]
+	var cockpit := _view == 1
+	var offset: Vector3 = _interior.eye_position() if cockpit else VIEW_OFFSETS[_view]
+	var target := offset + Vector3(0.3, -0.45, -5.0) if cockpit else LOOK_AHEAD
 	_camera.global_position = _bus.global_transform * offset
-	_camera.look_at(_bus.global_transform * LOOK_AHEAD, Vector3.UP)
+	_camera.look_at(_bus.global_transform * target, Vector3.UP)
+	_camera.near = 0.05
+	for part in _bus.get_children():
+		if part is Node3D and part != _interior and not part is CollisionShape3D:
+			(part as Node3D).visible = not cockpit
 	_weather_fx.follow(_bus.global_position)
 	_steering_hud.visible = _view != 1
 	_interior.visible = _view == 1
@@ -175,7 +181,6 @@ func _build_environment() -> void:
 func _build_world() -> void:
 	var road_length := _total_km * KM_TO_WORLD
 	var ground := _add_solid_box(Vector3(500.0, 1.0, road_length + 260.0), Vector3(0.0, -0.5, -road_length * 0.5), GROUND_COLOR)
-	(ground.material_override as StandardMaterial3D).uv1_scale = Vector3(500.0 / 6.0, (road_length + 260.0) / 6.0, 1.0)
 	var road := RoadBuilder.new()
 	_world.add_child(road)
 	road.build(road_length)
