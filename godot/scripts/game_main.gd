@@ -21,6 +21,8 @@ const GROUND_COLOR := Color(0.42, 0.72, 0.34)
 const TIME_SCALE := 180.0
 const MADAGASCAR_LATITUDE := -18.9
 const MADAGASCAR_LONGITUDE := 47.5
+const MADAGASCAR_UTC := 3.0
+var _sky_minute := -1
 var _limit_hinted := false
 var _trip_panel: PanelContainer
 var _booking_panel: PanelContainer
@@ -190,13 +192,12 @@ func _compute_total_km() -> float:
 func _build_environment() -> void:
 	_sky = Sky3D.new()
 	_sky.game_time_enabled = false
-	_sky.current_time = _sim.clock_hour()
 	_sky.fog_enabled = false
 	add_child(_sky)
 	if _sky.tod != null:
 		_sky.tod.latitude = deg_to_rad(MADAGASCAR_LATITUDE)
 		_sky.tod.longitude = deg_to_rad(MADAGASCAR_LONGITUDE)
-		_sky.tod.utc = 3.0
+		_sky.tod.utc = MADAGASCAR_UTC
 	_environment = _sky.environment
 	_environment.tonemap_exposure = 0.85
 	_sky.sky_contribution = 0.55
@@ -738,7 +739,15 @@ func _on_departure_selected(index: int) -> void:
 	if not _sim.set_start_hour(hour):
 		_departure_picker.select(_departure_index_of(_sim.start_hour()))
 		return
-	_sky.current_time = _sim.clock_hour()
+	_set_sky_time(_sim.clock_hour())
+
+
+func _set_sky_time(hour: float) -> void:
+	var minute := int(floor(hour * 60.0))
+	if minute == _sky_minute:
+		return
+	_sky_minute = minute
+	_sky.current_time = hour
 
 
 func _departure_index_of(hour: float) -> int:
@@ -875,7 +884,7 @@ func _travelled() -> float:
 
 func _sync_visuals() -> void:
 	_bus.transform = _path.pose(_travelled(), _lateral, 0.06, _yaw)
-	_sky.current_time = _sim.clock_hour()
+	_set_sky_time(_sim.clock_hour())
 	_apply_weather_visuals()
 	_interior.update_passengers(_sim.reservations().size())
 	_interior.update_dashboard(_speed_kmh, _sim.fuel(), _sim.health())
