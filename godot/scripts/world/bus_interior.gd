@@ -17,6 +17,8 @@ const STYLES := {
 	"hyundai-county": "coach",
 	"mazda-bt50": "pickup",
 	"kia-carnival": "leather",
+	"chevrolet-camaro-noire": "pickup",
+	"chevrolet-camaro-jaune": "pickup",
 }
 static var _cabins := {}
 
