@@ -20,8 +20,37 @@ var _km_to_world := 2.0
 
 static func create(circuit_id: String, cities: Array, km_to_world: float) -> RoadPath:
 	var path := RoadPath.new()
-	path._build(circuit_id, cities, km_to_world)
+	if circuit_id.ends_with("-retour"):
+		var total := float(cities[cities.size() - 1]["km"])
+		var forward_cities: Array = []
+		for index in range(cities.size() - 1, -1, -1):
+			var city: Dictionary = cities[index].duplicate()
+			city["km"] = total - float(cities[index]["km"])
+			forward_cities.append(city)
+		var forward := RoadPath.new()
+		forward._build(circuit_id.trim_suffix("-retour"), forward_cities, km_to_world)
+		path._adopt_reversed(forward, total)
+	else:
+		path._build(circuit_id, cities, km_to_world)
 	return path
+
+
+func _adopt_reversed(forward: RoadPath, total_km: float) -> void:
+	length = forward.length
+	_km_to_world = forward._km_to_world
+	var count := forward._points.size()
+	for index in range(count):
+		var source := count - 1 - index
+		_points.append(forward._points[source])
+		_headings.append(forward._headings[source] + PI)
+	var origin := _points[int(MARGIN / STEP)]
+	for index in range(count):
+		_points[index] = _points[index] - origin
+	for index in range(forward._sections.size() - 1, -1, -1):
+		var section: Array = forward._sections[index].duplicate()
+		section[0] = total_km - float(forward._sections[index][1])
+		section[1] = total_km - float(forward._sections[index][0])
+		_sections.append(section)
 
 
 func _build(circuit_id: String, cities: Array, km_to_world: float) -> void:

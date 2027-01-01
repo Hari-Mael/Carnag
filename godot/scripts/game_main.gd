@@ -6,16 +6,19 @@ const GRAVITY := 9.8
 const COAST_DECELERATION_KMH_PER_S := 8.0
 const ACCELERATION_KMH_PER_S := 25.0
 const BRAKE_KMH_PER_S := 45.0
-const TOP_SPEED_KMH := 90.0
+const TOP_SPEED_KMH := 110.0
+const APPROACH_WORLD := 120.0
+const STATION_STOP_S := -4.0
 const STEER_LATERAL_SPEED := 4.0
 const CURVE_DRIFT := 0.6
 const CHASE_OFFSET := Vector3(0.0, 3.5, 9.0)
 const COCKPIT_OFFSET := Vector3(0.0, 1.9, 0.6)
 const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
+const BOARD_INTERVAL := 1.0
 const DEFAULT_MONTH := 12
 const GROUND_COLOR := Color(0.42, 0.72, 0.34)
-const TIME_SCALE := 120.0
+const TIME_SCALE := 180.0
 const MADAGASCAR_LATITUDE := -18.9
 const MADAGASCAR_LONGITUDE := 47.5
 var _limit_hinted := false
@@ -40,6 +43,10 @@ const VIEW_NAMES := ["Poursuite", "Cockpit", "Côté gauche", "Côté droit", "D
 const VIEW_OFFSETS := [Vector3(0.0, 3.4, 8.2), Vector3(0.0, 1.9, 0.6), Vector3(-3.4, 1.8, 2.0), Vector3(3.4, 1.8, 2.0), Vector3(0.0, 16.0, 8.0)]
 var _speed_kmh := 0.0
 var _lateral := 0.0
+var _approach_s := -APPROACH_WORLD
+var _approach_done := false
+var _queue: Array = []
+var _boarding_timer := 0.0
 var _yaw := 0.0
 var _path: RoadPath
 var _crowd: ArrivalCrowd
@@ -102,6 +109,9 @@ func _apply_selection() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not _approach_done:
+		_approach_step(delta)
+		return
 	var can_drive := _sim.can_drive()
 	var at_stop := _sim.remaining_km() <= GameData.ARRIVAL_TOLERANCE_KM
 	var gas := (Input.is_action_pressed("ui_up") or _throttle) and can_drive and not at_stop and not _gearbox.clutch_down()
@@ -141,6 +151,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_boarding(delta)
 	_toast_time -= delta
 	_toast.visible = _toast_time > 0.0
 	var cockpit := _view == 1
@@ -488,6 +499,7 @@ func _build_menu(root: Control) -> void:
 	_add_grid_button(grid, "Chauffeur", _on_driver_pressed)
 	_add_grid_button(grid, "Repas 1 h", _on_meal_pressed)
 	_add_grid_button(grid, "Pause 15 min", _on_pause_pressed)
+	_add_grid_button(grid, "Départ", _on_depart_pressed)
 	_add_grid_button(grid, "Garage", func() -> void: get_tree().change_scene_to_file("res://scenes/garage.tscn"))
 
 	var details := _card()
@@ -495,7 +507,7 @@ func _build_menu(root: Control) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
 	details.add_child(box)
-	for key in ["weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "station", "belt", "gear", "parts"]:
+	for key in ["weather", "money", "fuel", "health", "speed", "passengers", "month", "driver", "station", "gare", "belt", "gear", "parts"]:
 		var label := UiKit.label("", 15)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(label)
@@ -525,7 +537,10 @@ func _on_circuit_selected(index: int) -> void:
 	_build_world()
 	_lateral = 0.0
 	_yaw = 0.0
+	_approach_s = -APPROACH_WORLD
+	_approach_done = false
 	_speed_kmh = 0.0
+	_refresh_queue()
 	_refresh_stations()
 	_booking.refresh()
 
@@ -569,6 +584,87 @@ func _add_gear_button(parent: Control, text: String, action: Callable) -> void:
 	var button := UiKit.button(text, Color("2b2f38"), Vector2(60.0, 50.0), 20, 0.0)
 	button.pressed.connect(action)
 	parent.add_child(button)
+
+
+func _approach_step(delta: float) -> void:
+	var gas := (Input.is_action_pressed("ui_up") or _throttle) and not _gearbox.clutch_down()
+	var brake := Input.is_action_pressed("ui_down") or _brake
+	var limit := _gearbox.max_speed_kmh(_vehicle_speed_factor)
+	if brake:
+		_speed_kmh = maxf(0.0, _speed_kmh - BRAKE_KMH_PER_S * delta)
+	elif gas:
+		_speed_kmh = minf(_speed_kmh + ACCELERATION_KMH_PER_S * delta, limit)
+	else:
+		_speed_kmh = maxf(0.0, _speed_kmh - COAST_DECELERATION_KMH_PER_S * delta)
+	if _speed_kmh > limit:
+		_speed_kmh = maxf(limit, _speed_kmh - COAST_DECELERATION_KMH_PER_S * delta)
+	var steer_input := _steer
+	if Input.is_action_pressed("ui_left"):
+		steer_input -= 1.0
+	if Input.is_action_pressed("ui_right"):
+		steer_input += 1.0
+	steer_input = clampf(steer_input, -1.0, 1.0)
+	var pace := _speed_kmh / TOP_SPEED_KMH
+	var bend := clampf(_path.curvature(_travelled()) * RoadPath.MIN_RADIUS, -1.0, 1.0)
+	_lateral = clampf(_lateral + (steer_input - bend * CURVE_DRIFT) * STEER_LATERAL_SPEED * pace * delta, -ROAD_HALF_WIDTH, ROAD_HALF_WIDTH)
+	_yaw = -steer_input * 0.15 * clampf(_speed_kmh / 40.0, 0.0, 1.0)
+	_approach_s += _speed_kmh * delta * TIME_SCALE / 3600.0 * KM_TO_WORLD
+	if _approach_s >= STATION_STOP_S:
+		_approach_s = STATION_STOP_S
+		_approach_done = true
+		_speed_kmh = 0.0
+		_lateral = 0.0
+		_yaw = 0.0
+		_sim.log_message.emit("Arrivée à la gare : les passagers peuvent monter.")
+		_refresh_queue()
+	_interior.update_steering(steer_input)
+	_steering_hud.set_steer(steer_input)
+	_sync_visuals()
+
+
+func _queue_position(index: int) -> Vector3:
+	return _path.point(-3.0 + float(index) * 1.2, 7.0, 0.0)
+
+
+func _refresh_queue() -> void:
+	for body in _queue:
+		body.queue_free()
+	_queue.clear()
+	if not _approach_done or _sim.has_departed():
+		return
+	for index in range(_sim.waiting_to_board()):
+		var body := People.spawn(self, index % People.AVATARS.size(), "stand")
+		body.position = _queue_position(index)
+		_queue.append(body)
+
+
+func _update_boarding(delta: float) -> void:
+	if not _approach_done or _sim.has_departed() or _sim.waiting_to_board() == 0:
+		return
+	_boarding_timer -= delta
+	if _boarding_timer > 0.0:
+		return
+	_boarding_timer = BOARD_INTERVAL
+	if _queue.is_empty() or not _sim.board_next():
+		return
+	var body: MeshInstance3D = _queue.pop_front()
+	for index in range(_queue.size()):
+		_queue[index].position = _queue_position(index)
+	var door := _path.point(_travelled() - 1.2, 1.25, 0.9)
+	var tween := create_tween()
+	tween.tween_property(body, "position", door, 1.2)
+	tween.tween_callback(body.queue_free)
+
+
+func _on_depart_pressed() -> void:
+	if not _approach_done:
+		_sim.log_message.emit("Conduis le bus jusqu'à la gare avant de partir.")
+		return
+	if _speed_kmh > 0.0:
+		_sim.log_message.emit("Arrête le bus avant le départ.")
+		return
+	if _sim.depart_from_station():
+		_refresh_queue()
 
 
 func _on_arrive_pressed() -> void:
@@ -714,7 +810,7 @@ func _apply_weather_visuals() -> void:
 
 
 func _travelled() -> float:
-	return _sim.progress_fraction() * _total_km * KM_TO_WORLD
+	return _approach_s + _sim.progress_fraction() * _total_km * KM_TO_WORLD
 
 
 func _sync_visuals() -> void:
@@ -740,6 +836,7 @@ func _sync_visuals() -> void:
 		_belt_button.fill = belt_color
 		_belt_button.queue_redraw()
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]
+	_labels["gare"].text = "En route · %d à bord" % _sim.boarded_count() if _sim.has_departed() else "Gare : %d à monter · %d à bord" % [_sim.waiting_to_board(), _sim.boarded_count()]
 	_labels["month"].text = "Mois du voyage : %d" % _sim.month()
 	var alerte := ""
 	if _sim.meal_due():

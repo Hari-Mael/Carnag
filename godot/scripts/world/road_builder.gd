@@ -21,7 +21,7 @@ var _path: RoadPath
 func build(path: RoadPath, urban_stops: Array, cities: Array, km_to_world: float) -> void:
 	_path = path
 	var urban := _urban_ranges(urban_stops)
-	var start := -30.0
+	var start := -150.0
 	var end := path.length + 30.0
 	var asphalt := SurfaceTextures.asphalt()
 	var dirt := WorldKit.textured("soil", DIRT_COLOR, 4.0)
