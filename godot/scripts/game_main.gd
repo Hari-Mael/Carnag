@@ -348,6 +348,7 @@ func _build_hud() -> void:
 	_add_grid_button(grid, "Trajet", func() -> void: _trip_panel.visible = not _trip_panel.visible)
 	_add_grid_button(grid, "Paramètres", func() -> void: _settings_panel.visible = not _settings_panel.visible)
 	_add_grid_button(grid, "Départ", func() -> void: _on_depart_pressed())
+	_add_grid_button(grid, "Garage", func() -> void: _on_garage_pressed())
 	_add_grid_button(grid, "Porte", func() -> void: _on_arrive_pressed())
 	_add_grid_button(grid, "Plein", func() -> void: _on_refuel_pressed())
 	_add_grid_button(grid, "Réparer", func() -> void: _on_repair_pressed())
@@ -489,10 +490,7 @@ func _build_hud() -> void:
 
 
 func _add_grid_button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(112.0, 42.0)
-	button.add_theme_font_size_override("font_size", 14)
+	var button := UiKit.button(text, UiKit.BLUE, Vector2(112.0, 42.0), 14)
 	button.pressed.connect(action)
 	parent.add_child(button)
 
@@ -676,6 +674,13 @@ func _on_clutch_changed(pressed: bool) -> void:
 	_gearbox.set_clutch(pressed)
 	if pressed:
 		_gearbox.auto_select(_speed_kmh, _vehicle_speed_factor)
+
+
+func _on_garage_pressed() -> void:
+	if _sim.has_departed():
+		_sim.log_message.emit("Le trajet a commencé : retour au garage impossible.")
+		return
+	get_tree().change_scene_to_file("res://scenes/garage.tscn")
 
 
 func _on_depart_pressed() -> void:

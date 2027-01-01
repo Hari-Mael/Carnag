@@ -8,6 +8,9 @@ const DARK := Color(0.04, 0.05, 0.08, 0.78)
 var _elapsed := 0.0
 var _warm_ids: Array = []
 var _warm_index := 0
+var _settings: GameSettings
+var _settings_panel: SettingsPanel
+var _radio: RadioPanel
 var _bar: ProgressBar
 var _percent: Label
 var _menu: VBoxContainer
@@ -82,8 +85,19 @@ func _ready() -> void:
 	_menu.visible = false
 	add_child(_menu)
 	_add_menu_button("DÉMARRER", ORANGE, func() -> void: get_tree().change_scene_to_file(GAME_SCENE))
-	_add_menu_button("OPTIONS", DARK, func() -> void: pass)
+	_add_menu_button("OPTIONS", DARK, func() -> void: _settings_panel.visible = not _settings_panel.visible)
 	_add_menu_button("QUITTER", DARK, func() -> void: get_tree().quit())
+	_settings = GameSettings.new()
+	_settings.load_file()
+	_radio = RadioPanel.new()
+	_radio.setup(_settings)
+	_radio.set_music_volume(_settings.music_volume)
+	_radio.visible = false
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.setup(_settings, _radio)
+	_settings_panel.visible = false
+	_settings_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	add_child(_settings_panel)
 
 
 func _process(delta: float) -> void:
