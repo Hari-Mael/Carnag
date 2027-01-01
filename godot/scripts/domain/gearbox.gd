@@ -2,7 +2,7 @@ class_name Gearbox
 extends RefCounted
 
 const GEAR_COUNT := 5
-const GEAR_MAX_KMH := [25.0, 45.0, 65.0, 85.0, 100.0]
+const GEAR_MAX_KMH := [30.0, 50.0, 70.0, 90.0, 110.0]
 const REVERSE_MAX_KMH := 20.0
 
 var _gear: int = 1
