@@ -130,7 +130,7 @@ func toggle_belt() -> bool:
 
 
 func is_station_here() -> bool:
-	return _current_step % 2 == 0 and not is_journey_completed()
+	return not is_journey_completed()
 
 
 func can_change_departure() -> bool:
@@ -377,7 +377,12 @@ func drive(distance_km: float) -> void:
 		_segment_incident_done = true
 		_security_incident()
 	var c := cities()
-	var condition: Dictionary = GameData.road_condition(String(c[_current_step]["condition"]))
+	var here: Dictionary = GameData.road_condition(String(c[_current_step]["condition"]))
+	var ahead: Dictionary = GameData.road_condition(String(c[mini(_current_step + 1, c.size() - 1)]["condition"]))
+	var condition := {
+		"fuel": (float(here["fuel"]) + float(ahead["fuel"])) * 0.5,
+		"damage": (float(here["damage"]) + float(ahead["damage"])) * 0.5,
+	}
 	var weather := current_weather()
 	var fuel_factor: float = float(condition["fuel"]) * float(_vehicle["fuel"]) * float(weather["fuel"])
 	_fuel = clampf(_fuel - km_driven * 0.10 * fuel_factor * VehicleCondition.fuel_consumption(_fuel_type), 0.0, fuel_reservoir())
@@ -398,7 +403,7 @@ func refuel(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
 		return false
 	if not is_station_here():
-		log_message.emit("Pas de station ici. Stations toutes les 2 régions.")
+		log_message.emit("Pas de station ici.")
 		return false
 	var amount := minf(percent / GameData.GAUGE_MAX * fuel_reservoir(), fuel_reservoir() - _fuel)
 	var cost: int = int(ceil(amount * VehicleCondition.fuel_price_per_liter(_fuel_type)))
@@ -415,7 +420,7 @@ func repair(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
 		return false
 	if not is_station_here():
-		log_message.emit("Pas de garage ici. Garages toutes les 2 régions.")
+		log_message.emit("Pas de garage ici.")
 		return false
 	var amount := minf(percent, _condition.missing_percent())
 	var cost: int = int(ceil(maxf(float(VehicleCondition.REPAIR_MIN_COST), _condition.repair_quote(amount))))

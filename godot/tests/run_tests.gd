@@ -316,9 +316,7 @@ func test_stations_and_belt() -> void:
 	check(not sim.toggle_belt() and not sim.belt_fastened(), "ceinture : retirée")
 	sim.drive(170.0)
 	sim.arrive()
-	check(not sim.is_station_here(), "station : pas de station à Antsirabe (arrêt impair)")
-	check(not sim.refuel(10.0), "station : plein refusé hors station")
-	check(not sim.repair(10.0), "station : réparation refusée hors garage")
+	check(sim.is_station_here(), "station : chaque ville est une station (Antsirabe)")
 
 
 func test_real_fuel_and_repair_cost() -> void:

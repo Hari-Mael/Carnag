@@ -527,7 +527,8 @@ func _on_circuit_selected(index: int) -> void:
 	_total_km = _compute_total_km()
 	_clear_world()
 	_build_world()
-	_bus.position = Vector3.ZERO
+	_lateral = 0.0
+	_steer_yaw = 0.0
 	_speed_kmh = 0.0
 	_refresh_stations()
 	_booking.refresh()
@@ -581,16 +582,6 @@ func _add_gear_button(parent: Control, text: String, action: Callable) -> void:
 	button.custom_minimum_size = Vector2(60.0, 52.0)
 	button.add_theme_font_size_override("font_size", 18)
 	button.pressed.connect(action)
-	parent.add_child(button)
-
-
-func _add_hold_button(parent: Control, text: String, action: Callable, min_size: Vector2) -> void:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = min_size
-	button.add_theme_font_size_override("font_size", 22)
-	button.button_down.connect(action.bind(true))
-	button.button_up.connect(action.bind(false))
 	parent.add_child(button)
 
 
@@ -753,16 +744,6 @@ func _on_reverse_pressed() -> void:
 	_sim.log_message.emit("Marche arrière." if _gearbox.is_reverse() else "Marche avant.")
 
 
-func _on_shift_pressed(up: bool) -> void:
-	if not _gearbox.clutch_down():
-		_sim.log_message.emit("Maintiens l'Embrayage pour changer de rapport.")
-		return
-	var changed := _gearbox.shift_up() if up else _gearbox.shift_down()
-	if changed:
-		_limit_hinted = false
-		_sim.log_message.emit("Rapport %d (max %d km/h)." % [_gearbox.gear(), int(_gearbox.max_speed_kmh(_vehicle_speed_factor))])
-
-
 func _on_view_pressed() -> void:
 	_view = (_view + 1) % VIEW_NAMES.size()
 	_sim.log_message.emit("Vue : %s." % VIEW_NAMES[_view])
@@ -896,7 +877,7 @@ func _sync_visuals() -> void:
 		_sim.part("Moteur"), _sim.part("Huile"), _sim.part("Freins"), _sim.part("Pneus"),
 		_sim.part("Batterie"), _sim.part("Refroidissement"), _sim.part("Embrayage"), _sim.part("Suspension")]
 	_labels["gear"].text = "%s · max %d km/h%s" % [_gearbox.label(), int(_gearbox.max_speed_kmh(_vehicle_speed_factor)), " · embrayage" if _gearbox.clutch_down() else ""]
-	_labels["station"].text = "Station ici : oui" if _sim.is_station_here() else "Station ici : non (stations toutes les 2 régions)"
+	_labels["station"].text = "Station ici : oui" if _sim.is_station_here() else "Station ici : non"
 	var belt_warning := _sim.belt_fastened() or _speed_kmh < 30.0
 	_labels["belt"].text = "Ceinture : mise" if _sim.belt_fastened() else "Ceinture : non mise"
 	if not belt_warning:
@@ -921,24 +902,6 @@ func _on_game_over() -> void:
 
 func _on_journey_completed() -> void:
 	_speed_kmh = 0.0
-
-
-func _add_solid_box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
-	var body := StaticBody3D.new()
-	body.position = pos
-	var mesh_instance := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh_instance.mesh = box
-	mesh_instance.material_override = SurfaceTextures.grass()
-	body.add_child(mesh_instance)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-	_world.add_child(body)
-	return mesh_instance
 
 
 func _material(color: Color) -> StandardMaterial3D:
