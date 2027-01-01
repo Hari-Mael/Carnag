@@ -34,6 +34,10 @@ var _sky: Sky3D
 var _gearbox := Gearbox.new()
 var _gear_label_text := ""
 var _speed_gauge: SpeedGauge
+var _path: RoadPath
+var _crowd: ArrivalCrowd
+var _lateral := 0.0
+var _steer_yaw := 0.0
 var _settings: GameSettings
 var _settings_panel: SettingsPanel
 var _radio_panel: RadioPanel
@@ -148,12 +152,10 @@ func _physics_process(delta: float) -> void:
 		_limit_hinted = true
 		_sim.log_message.emit("Rapport %d au maximum : embrayage + V+ pour accélérer." % _gearbox.gear())
 
-	_bus.velocity.x = steer_input * STEER_LATERAL_SPEED * (_speed_kmh / TOP_SPEED_KMH)
-	_bus.velocity.y -= GRAVITY * delta
-	_bus.velocity.z = 0.0
-	_bus.move_and_slide()
-	_bus.position.x = clampf(_bus.position.x, -ROAD_HALF_WIDTH, ROAD_HALF_WIDTH)
-	_bus.rotation.y = -steer_input * 0.15 * clampf(_speed_kmh / 40.0, 0.0, 1.0)
+	_lateral = clampf(_lateral + steer_input * STEER_LATERAL_SPEED * (_speed_kmh / TOP_SPEED_KMH) * delta, -ROAD_HALF_WIDTH, ROAD_HALF_WIDTH)
+	_steer_yaw = -steer_input * 0.15 * clampf(_speed_kmh / 40.0, 0.0, 1.0)
+	if _crowd != null:
+		_crowd.update(delta, _bus_s(), _lateral, _speed_kmh)
 	_interior.update_steering(steer_input)
 	_steering_hud.set_steer(steer_input)
 	_sync_visuals()
@@ -197,18 +199,25 @@ func _build_environment() -> void:
 
 func _build_world() -> void:
 	var road_length := _total_km * KM_TO_WORLD
-	var ground := _add_solid_box(Vector3(500.0, 1.0, road_length + 260.0), Vector3(0.0, -0.5, -road_length * 0.5), GROUND_COLOR)
-	(ground.material_override as StandardMaterial3D).uv1_scale = Vector3(500.0 / 6.0, (road_length + 260.0) / 6.0, 1.0)
+	var cities: Array = _sim.cities()
+	_path = RoadPath.create(_sim.active_circuit_id(), cities, KM_TO_WORLD)
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = GROUND_COLOR
+	var ground := _path.ribbon(-260.0, road_length + 260.0, -250.0, 250.0, 0.0, ground_material)
+	_world.add_child(ground)
 	var road := RoadBuilder.new()
 	_world.add_child(road)
 	road.build(road_length)
+	_path.bend(road)
 
-	var cities: Array = _sim.cities()
 	var last_index := cities.size() - 1
+	var urban_names: Array = []
 	for index in range(cities.size()):
 		var city: Dictionary = cities[index]
 		var z := -float(city["km"]) * KM_TO_WORLD
 		var important := index == 0 or index == last_index or bool(city["overnight"])
+		if important:
+			urban_names.append(String(city["name"]))
 		var builder := CityBuilder.new()
 		_world.add_child(builder)
 		builder.build_city(String(city["name"]), z, important)
@@ -221,16 +230,26 @@ func _build_world() -> void:
 		label.outline_size = 12
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.position = Vector3(ROAD_HALF_WIDTH + 6.0, 9.0, z)
-		_world.add_child(label)
+		builder.add_child(label)
+		_path.bend(builder)
 
 	var traffic := Traffic.new()
 	_world.add_child(traffic)
-	traffic.build(road_length)
+	traffic.build(road_length, _path)
+
+	var roadside := RoadsideBuilder.new()
+	_world.add_child(roadside)
+	roadside.build(_sim.active_circuit_id(), cities, _path, urban_names, KM_TO_WORLD, _sim.month())
+
+	_crowd = ArrivalCrowd.new()
+	_world.add_child(_crowd)
+	_crowd.build(_path, cities, KM_TO_WORLD)
 
 
 func _clear_world() -> void:
 	for child in _world.get_children():
 		child.queue_free()
+	_crowd = null
 
 
 func _build_bus() -> void:
@@ -654,6 +673,17 @@ func _update_blinkers(delta: float) -> void:
 	_blink_hazard.modulate = Color(1.0, 0.25, 0.25) if _hazard_on and _blink_phase else dim
 
 
+func _bus_s() -> float:
+	return _sim.progress_fraction() * _total_km * KM_TO_WORLD
+
+
+func _place_bus() -> void:
+	if _path == null:
+		_bus.position = Vector3(_lateral, 0.0, -_bus_s())
+		return
+	_bus.transform = _path.pose(_bus_s(), _lateral, 0.0, _steer_yaw)
+
+
 func _apply_driving_mode() -> void:
 	var wheel := _settings.driving_mode == GameSettings.MODE_WHEEL
 	_steering_hud.visible = wheel and _view != 1
@@ -834,7 +864,7 @@ func _apply_weather_visuals() -> void:
 
 
 func _sync_visuals() -> void:
-	_bus.position.z = -_sim.progress_fraction() * _total_km * KM_TO_WORLD
+	_place_bus()
 	_sky.current_time = _sim.clock_hour()
 	_apply_weather_visuals()
 	_interior.update_passengers(_sim.reservations().size())
