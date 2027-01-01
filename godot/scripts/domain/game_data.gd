@@ -98,6 +98,32 @@ static func purchase_methods() -> Array:
 
 
 static func circuits() -> Array:
+	var forward := _forward_circuits()
+	var result := forward.duplicate(true)
+	for circuit in forward:
+		result.append(_reversed_circuit(circuit))
+	return result
+
+
+static func _reversed_circuit(circuit: Dictionary) -> Dictionary:
+	var cities: Array = circuit["cities"]
+	var total := float(cities[cities.size() - 1]["km"])
+	var reversed_cities: Array = []
+	for index in range(cities.size() - 1, -1, -1):
+		var city: Dictionary = cities[index].duplicate(true)
+		city["km"] = total - float(cities[index]["km"])
+		reversed_cities.append(city)
+	var copy: Dictionary = circuit.duplicate(true)
+	var title := String(circuit["name"]).get_slice(" (", 0)
+	copy["id"] = String(circuit["id"]) + "-retour"
+	copy["name"] = "%s (%s - %s)" % [title, String(reversed_cities[0]["name"]), String(reversed_cities[reversed_cities.size() - 1]["name"])]
+	copy["departure"] = String(circuit["arrival"])
+	copy["arrival"] = String(circuit["departure"])
+	copy["cities"] = reversed_cities
+	return copy
+
+
+static func _forward_circuits() -> Array:
 	return [
 		{
 			"id": "rn7-sud",

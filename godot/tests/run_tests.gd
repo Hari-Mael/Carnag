@@ -91,7 +91,7 @@ func test_cyclone_wait() -> void:
 
 func test_catalogue() -> void:
 	var circuits := GameData.circuits()
-	check(circuits.size() == 4, "catalogue : quatre circuits")
+	check(circuits.size() == 8, "catalogue : quatre circuits dans les deux sens")
 	var rn7_cities: Array = circuits[0]["cities"]
 	check(String(rn7_cities[rn7_cities.size() - 1]["name"]) == "Toliara", "catalogue : terminus RN7 Toliara")
 	check(String(rn7_cities[1]["region"]) == "Vakinankaratra", "catalogue : région d'Antsirabe")
@@ -408,3 +408,16 @@ func test_radio_and_settings() -> void:
 	settings.set_sfx_volume(3.0)
 	settings.set_music_volume(-1.0)
 	check(settings.sfx_volume == 1.0 and settings.music_volume == 0.0, "réglages : volumes bornés entre 0 et 1")
+
+
+func test_reversed_circuits() -> void:
+	var circuits := GameData.circuits()
+	check(circuits.size() == 8, "trajets : quatre circuits dans les deux sens")
+	var forward: Dictionary = circuits[0]
+	var reverse: Dictionary = circuits[4]
+	check(String(reverse["id"]) == "rn7-sud-retour", "trajets : identifiant du sens retour")
+	var reverse_cities: Array = reverse["cities"]
+	check(String(reverse_cities[0]["name"]) == String(forward["cities"][forward["cities"].size() - 1]["name"]), "trajets : le retour part de la destination")
+	check(absf(float(reverse_cities[0]["km"])) < 0.001, "trajets : kilométrage retour commence à 0")
+	check(absf(float(reverse_cities[reverse_cities.size() - 1]["km"]) - float(forward["cities"][forward["cities"].size() - 1]["km"])) < 0.001, "trajets : même distance totale dans les deux sens")
+	check(Stations.for_circuit("rn7-sud-retour").size() == 1, "trajets : une gare de départ pour le retour")

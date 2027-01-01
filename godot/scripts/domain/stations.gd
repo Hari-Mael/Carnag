@@ -38,6 +38,11 @@ static func all() -> Array:
 
 
 static func for_circuit(circuit_id: String) -> Array:
+	if circuit_id.ends_with("-retour"):
+		for circuit in GameData.circuits():
+			if String(circuit["id"]) == circuit_id:
+				return [{"id": circuit_id + "-gare", "name": String(circuit["departure"]), "circuits": [circuit_id]}]
+		return []
 	var result: Array = []
 	for station in all():
 		if (station["circuits"] as Array).has(circuit_id):
