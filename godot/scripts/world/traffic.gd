@@ -6,10 +6,8 @@ const PEDESTRIAN_COUNT := 14
 const LANE_OFFSET := 2.5
 const SIDEWALK_X := 7.2
 const WRAP_MARGIN := 40.0
-const CLOTHING_COLORS := [
-	Color(0.2, 0.3, 0.6), Color(0.9, 0.6, 0.2), Color(0.8, 0.2, 0.3),
-	Color(0.3, 0.6, 0.4), Color(0.95, 0.95, 0.9), Color(0.3, 0.3, 0.3),
-]
+const POUSSE_X := 5.7
+const POUSSE_RANGE := 55.0
 
 var _path: RoadPath
 var _movers: Array = []
@@ -37,7 +35,7 @@ func _add_mover(node: Node3D, s: float, lateral: float, speed: float, yaw: float
 
 func _process(delta: float) -> void:
 	for mover in _movers:
-		mover["s"] = wrapf(float(mover["s"]) + float(mover["speed"]) * delta, -WRAP_MARGIN, _path.length + WRAP_MARGIN)
+		mover["s"] = wrapf(float(mover["s"]) + float(mover["speed"]) * delta, mover.get("from", -WRAP_MARGIN), mover.get("to", _path.length + WRAP_MARGIN))
 		_place(mover)
 
 
@@ -56,37 +54,18 @@ func _make_car(rng: RandomNumberGenerator) -> Node3D:
 
 func _make_person(rng: RandomNumberGenerator) -> Node3D:
 	var root := Node3D.new()
-	var clothing: Color = CLOTHING_COLORS[rng.randi() % CLOTHING_COLORS.size()]
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.3
-	capsule.height = 1.7
-	body.mesh = capsule
-	body.material_override = _material(clothing)
-	body.position = Vector3(0.0, 0.95, 0.0)
-	root.add_child(body)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
-	head.mesh = sphere
-	head.material_override = _material(Color(0.55, 0.36, 0.22))
-	head.position = Vector3(0.0, 1.9, 0.0)
-	root.add_child(head)
+	var carry: String = ["", "", "basket", "bag", "sack"][rng.randi() % 5]
+	RoadsideKit.person(root, Vector3.ZERO, 180.0, rng, carry)
 	return root
 
 
-func _add_box(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> void:
-	var mesh_instance := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh_instance.mesh = box
-	mesh_instance.material_override = _material(color)
-	mesh_instance.position = pos
-	parent.add_child(mesh_instance)
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	return material
+func add_pousse(centre_s: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(centre_s)
+	for index in range(4):
+		var side := 1.0 if index % 2 == 0 else -1.0
+		var root := Node3D.new()
+		RoadsideKit.pousse_pousse(root, Vector3.ZERO, 180.0, rng)
+		_add_mover(root, centre_s + rng.randf_range(-POUSSE_RANGE, POUSSE_RANGE), side * POUSSE_X, side * rng.randf_range(1.2, 2.0), 0.0 if side > 0.0 else PI)
+		_movers.back()["from"] = centre_s - POUSSE_RANGE
+		_movers.back()["to"] = centre_s + POUSSE_RANGE

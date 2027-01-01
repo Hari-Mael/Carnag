@@ -1,0 +1,709 @@
+{
+ "towns": {
+  "Antananarivo": {
+   "goods": [
+    "fritters",
+    "drinks",
+    "fruit"
+   ],
+   "calls": [
+    "Toerana iray sisa !",
+    "Entana, tompoko ?",
+    "Rano mangatsiaka !",
+    "Mofo gasy mafana !"
+   ],
+   "ad": "GARE ROUTIÈRE\nAntsirabe · Toamasina · Mahajanga",
+   "basis": "documenté",
+   "extras": [
+    "station"
+   ]
+  },
+  "Ambatolampy": {
+   "goods": [
+    "pots",
+    "potatoes",
+    "fritters"
+   ],
+   "calls": [
+    "Vilany tsara !",
+    "Marmites alu, tompoko !",
+    "Vita eto Ambatolampy !"
+   ],
+   "ad": "ICI FONDERIE\nMARMITES ALUMINIUM",
+   "basis": "documenté",
+   "extras": []
+  },
+  "Ambohibary": {
+   "goods": [
+    "vegetables",
+    "potatoes",
+    "milk"
+   ],
+   "calls": [
+    "Ovy vaovao !",
+    "Legioma avy eny an-tsaha !",
+    "Ronono sy yaourt !"
+   ],
+   "ad": "POMMES DE TERRE\nET LÉGUMES",
+   "basis": "région documentée",
+   "extras": []
+  },
+  "Antsirabe": {
+   "goods": [
+    "fruit",
+    "horn",
+    "miniatures"
+   ],
+   "calls": [
+    "Posy-posy, tompoko ?",
+    "Paoma vaovao !",
+    "Tandrok'omby voasokitra !"
+   ],
+   "ad": "ANTSIRABE\nPOUSSE-POUSSE · CORNE DE ZÉBU",
+   "basis": "documenté",
+   "extras": [
+    "pousse",
+    "station"
+   ]
+  },
+  "Ambositra": {
+   "goods": [
+    "sculptures",
+    "marquetry",
+    "baskets"
+   ],
+   "calls": [
+    "Sokitra hazo Zafimaniry !",
+    "Marqueterie vita tanana !",
+    "Jereo fa tsy vidiana !"
+   ],
+   "ad": "AMBOSITRA\nSCULPTURE · MARQUETERIE",
+   "basis": "documenté",
+   "extras": []
+  },
+  "Ivato": {
+   "goods": [
+    "baskets",
+    "fritters",
+    "fruit"
+   ],
+   "calls": [
+    "Harona sy satroka !",
+    "Mofo mafana !"
+   ],
+   "ad": "VANNERIE\nDU PAYS",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Ambohimahasoa": {
+   "goods": [
+    "fruit",
+    "rice",
+    "fritters"
+   ],
+   "calls": [
+    "Vary gasy !",
+    "Akondro mamy !"
+   ],
+   "ad": "RIZ ET FRUITS\nDES HAUTES TERRES",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Alakamisy Ambohimaha": {
+   "goods": [
+    "vegetables",
+    "brochettes"
+   ],
+   "calls": [
+    "Masikita mafana !",
+    "Legioma maitso !"
+   ],
+   "ad": "MARCHÉ\nDU JEUDI",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Fianarantsoa": {
+   "goods": [
+    "fruit",
+    "drinks",
+    "brochettes"
+   ],
+   "calls": [
+    "Toliara, Toliara ! Toerana roa !",
+    "Masikita sy mofo !",
+    "Rano mangatsiaka !"
+   ],
+   "ad": "FIANARANTSOA\nGARE ROUTIÈRE DU SUD",
+   "basis": "estimation",
+   "extras": [
+    "station"
+   ]
+  },
+  "Ambalavao": {
+   "goods": [
+    "paper",
+    "silk",
+    "fruit"
+   ],
+   "calls": [
+    "Taratasy Antemoro !",
+    "Lamba landy !",
+    "Tsenan'omby anio !"
+   ],
+   "ad": "PAPIER ANTEMORO · SOIE\nMARCHÉ AUX ZÉBUS",
+   "basis": "documenté",
+   "extras": [
+    "zebus"
+   ]
+  },
+  "Zazafotsy": {
+   "goods": [
+    "cassava",
+    "peanuts"
+   ],
+   "calls": [
+    "Mangahazo !",
+    "Voanjo mafana !"
+   ],
+   "ad": "MANIOC\nET ARACHIDES",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Ihosy": {
+   "goods": [
+    "peanuts",
+    "brochettes",
+    "drinks"
+   ],
+   "calls": [
+    "Toerana iray sisa !",
+    "Henan'omby mitono !",
+    "Rano mangatsiaka !"
+   ],
+   "ad": "IHOSY\nCARREFOUR RN7 · RN13",
+   "basis": "estimation",
+   "extras": [
+    "station"
+   ]
+  },
+  "Ranohira": {
+   "goods": [
+    "water",
+    "baskets",
+    "fruit"
+   ],
+   "calls": [
+    "Guide Isalo, tompoko ?",
+    "Satroka ho an'ny masoandro !",
+    "Rano madio !"
+   ],
+   "ad": "PORTE DE L'ISALO\nGUIDES ET CHAPEAUX",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Ilakaka": {
+   "goods": [
+    "gems",
+    "drinks",
+    "brochettes"
+   ],
+   "calls": [
+    "Saphira, tompoko ?",
+    "Vato tsara, jereo !"
+   ],
+   "ad": "ILAKAKA\nPIERRES · SAPHIRS",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Sakaraha": {
+   "goods": [
+    "charcoal",
+    "cassava",
+    "honey"
+   ],
+   "calls": [
+    "Saribao !",
+    "Tantely madio !",
+    "Mangahazo !"
+   ],
+   "ad": "MIEL ET CHARBON\nDE LA FORÊT",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Andranovory": {
+   "goods": [
+    "charcoal",
+    "peanuts"
+   ],
+   "calls": [
+    "Saribao !",
+    "Voanjo !"
+   ],
+   "ad": "CARREFOUR\nANDRANOVORY",
+   "basis": "estimation",
+   "extras": []
+  },
+  "Toliara": {
+   "goods": [
+    "fish",
+    "lobster",
+    "baobab"
+   ],
+   "calls": [
+    "Trondro vaovao !",
+    "Posy-posy, tompoko ?",
+    "Bonbon baobab !"
+   ],
+   "ad": "TOLIARA\nPOISSONS · BAOBAB",
+   "basis": "région documentée",
+   "extras": [
+    "pousse",
+    "station"
+   ]
+  },
+  "Moramanga": {
+   "goods": [
+    "fruit",
+    "brochettes",
+    "baskets"
+   ],
+   "calls": [
+    "Toamasina, Toamasina !",
+    "Masikita mafana !",
+    "Akondro !"
+   ],
+   "ad": "MORAMANGA\nHALTE DES VOYAGEURS",
+   "basis": "estimation",
+   "extras": [
+    "station"
+   ]
+  },
+  "Brickaville": {
+   "goods": [
+    "litchi",
+    "banana",
+    "cane"
+   ],
+   "calls": [
+    "Letisia mamy !",
+    "Akondro masaka !",
+    "Fary mamy !"
+   ],
+   "ad": "LETCHIS · BANANES\nCANNE À SUCRE",
+   "basis": "saison documentée",
+   "extras": []
+  },
+  "Toamasina": {
+   "goods": [
+    "litchi",
+    "shrimp",
+    "coconut"
+   ],
+   "calls": [
+    "Letisia, letisia !",
+    "Makamba vaovao !",
+    "Voanio mangatsiaka !"
+   ],
+   "ad": "TOAMASINA\nSAISON DES LETCHIS",
+   "basis": "documenté",
+   "extras": [
+    "pousse",
+    "station"
+   ]
+  },
+  "Maevatanana": {
+   "goods": [
+    "mango",
+    "fish",
+    "drinks"
+   ],
+   "calls": [
+    "Manga masaka !",
+    "Trondro maina !",
+    "Rano mangatsiaka !"
+   ],
+   "ad": "MANGUES ET\nPOISSON SÉCHÉ",
+   "basis": "estimation",
+   "extras": [
+    "station"
+   ]
+  },
+  "Mahajanga": {
+   "goods": [
+    "shrimp",
+    "mango",
+    "coconut"
+   ],
+   "calls": [
+    "Makamba, tompoko !",
+    "Manga Majunga !",
+    "Voanio mangatsiaka !"
+   ],
+   "ad": "MAHAJANGA\nCREVETTES · MANGUES",
+   "basis": "région documentée",
+   "extras": [
+    "station"
+   ]
+  },
+  "Betroka": {
+   "goods": [
+    "peanuts",
+    "cassava",
+    "honey"
+   ],
+   "calls": [
+    "Voanjo !",
+    "Tantely !",
+    "Mangahazo !"
+   ],
+   "ad": "PRODUITS DU SUD\nMIEL · ARACHIDES",
+   "basis": "documenté",
+   "extras": []
+  },
+  "Ambovombe": {
+   "goods": [
+    "raketa",
+    "peanuts",
+    "cassava"
+   ],
+   "calls": [
+    "Raketa mamy !",
+    "Voanjo !",
+    "Rano madio !"
+   ],
+   "ad": "ANDROY\nRAKETA · ARACHIDES",
+   "basis": "documenté",
+   "extras": [
+    "zebus"
+   ]
+  },
+  "Tolagnaro (Fort-Dauphin)": {
+   "goods": [
+    "lobster",
+    "raketa",
+    "fruit"
+   ],
+   "calls": [
+    "Orana vaovao !",
+    "Tongasoa eto Tolagnaro !",
+    "Raketa !"
+   ],
+   "ad": "TOLAGNARO\nLANGOUSTES · FRUITS",
+   "basis": "documenté",
+   "extras": [
+    "station"
+   ]
+  }
+ },
+ "segments": {
+  "rn7-sud": [
+   {
+    "km": 38,
+    "kind": "stalls",
+    "goods": [
+     "foiegras",
+     "fritters"
+    ],
+    "calls": [
+     "Menakely mafana !",
+     "Foie gras Behenjy !"
+    ],
+    "ad": "BEHENJY\nFOIE GRAS · MENAKELY",
+    "basis": "documenté"
+   },
+   {
+    "km": 112,
+    "kind": "stalls",
+    "goods": [
+     "potatoes",
+     "milk"
+    ],
+    "calls": [
+     "Ovy !",
+     "Ronono vaovao !"
+    ],
+    "ad": "PRODUITS DU\nVAKINANKARATRA",
+    "basis": "documenté"
+   },
+   {
+    "km": 215,
+    "kind": "stalls",
+    "goods": [
+     "fruit",
+     "vegetables"
+    ],
+    "calls": [
+     "Paoma !",
+     "Karaoty vaovao !"
+    ],
+    "ad": "FRUITS ET\nLÉGUMES",
+    "basis": "région documentée"
+   },
+   {
+    "km": 520,
+    "kind": "stalls",
+    "goods": [
+     "charcoal",
+     "cassava"
+    ],
+    "calls": [
+     "Saribao !",
+     "Mangahazo !"
+    ],
+    "ad": "CHARBON\nMANIOC",
+    "basis": "estimation"
+   },
+   {
+    "km": 840,
+    "kind": "stalls",
+    "goods": [
+     "charcoal",
+     "honey"
+    ],
+    "calls": [
+     "Saribao !",
+     "Tantely !"
+    ],
+    "ad": "CHARBON · MIEL",
+    "basis": "estimation"
+   }
+  ],
+  "rn13-tolagnaro": [
+   {
+    "km": 38,
+    "kind": "stalls",
+    "goods": [
+     "foiegras",
+     "fritters"
+    ],
+    "calls": [
+     "Menakely mafana !",
+     "Foie gras Behenjy !"
+    ],
+    "ad": "BEHENJY\nFOIE GRAS · MENAKELY",
+    "basis": "documenté"
+   },
+   {
+    "km": 112,
+    "kind": "stalls",
+    "goods": [
+     "potatoes",
+     "milk"
+    ],
+    "calls": [
+     "Ovy !",
+     "Ronono vaovao !"
+    ],
+    "ad": "PRODUITS DU\nVAKINANKARATRA",
+    "basis": "documenté"
+   },
+   {
+    "km": 215,
+    "kind": "stalls",
+    "goods": [
+     "fruit",
+     "vegetables"
+    ],
+    "calls": [
+     "Paoma !",
+     "Karaoty vaovao !"
+    ],
+    "ad": "FRUITS ET\nLÉGUMES",
+    "basis": "région documentée"
+   },
+   {
+    "km": 69,
+    "kind": "stalls",
+    "goods": [
+     "pots",
+     "potatoes",
+     "fritters"
+    ],
+    "calls": [
+     "Vilany tsara !",
+     "Marmites alu, tompoko !",
+     "Vita eto Ambatolampy !"
+    ],
+    "ad": "ICI FONDERIE\nMARMITES ALUMINIUM",
+    "basis": "documenté"
+   },
+   {
+    "km": 170,
+    "kind": "stalls",
+    "goods": [
+     "fruit",
+     "horn",
+     "miniatures"
+    ],
+    "calls": [
+     "Posy-posy, tompoko ?",
+     "Paoma vaovao !",
+     "Tandrok'omby voasokitra !"
+    ],
+    "ad": "ANTSIRABE\nPOUSSE-POUSSE · CORNE DE ZÉBU",
+    "basis": "documenté"
+   },
+   {
+    "km": 260,
+    "kind": "stalls",
+    "goods": [
+     "sculptures",
+     "marquetry",
+     "baskets"
+    ],
+    "calls": [
+     "Sokitra hazo Zafimaniry !",
+     "Marqueterie vita tanana !",
+     "Jereo fa tsy vidiana !"
+    ],
+    "ad": "AMBOSITRA\nSCULPTURE · MARQUETERIE",
+    "basis": "documenté"
+   },
+   {
+    "km": 850,
+    "kind": "stalls",
+    "goods": [
+     "charcoal",
+     "raketa"
+    ],
+    "calls": [
+     "Saribao !",
+     "Raketa !"
+    ],
+    "ad": "CHARBON · RAKETA",
+    "basis": "estimation"
+   },
+   {
+    "km": 1040,
+    "kind": "stalls",
+    "goods": [
+     "raketa",
+     "honey"
+    ],
+    "calls": [
+     "Raketa mamy !",
+     "Tantely !"
+    ],
+    "ad": "RAKETA · MIEL",
+    "basis": "documenté"
+   }
+  ],
+  "rn2-est": [
+   {
+    "km": 52,
+    "kind": "stalls",
+    "goods": [
+     "honey",
+     "fritters"
+    ],
+    "calls": [
+     "Tantely madio !",
+     "Tantely kininina !"
+    ],
+    "ad": "MIEL D'EUCALYPTUS\nMANJAKANDRIANA",
+    "basis": "documenté"
+   },
+   {
+    "km": 170,
+    "kind": "stalls",
+    "goods": [
+     "charcoal",
+     "banana"
+    ],
+    "calls": [
+     "Saribao !",
+     "Akondro !"
+    ],
+    "ad": "CHARBON · BANANES",
+    "basis": "estimation"
+   },
+   {
+    "km": 325,
+    "kind": "stalls",
+    "goods": [
+     "litchi",
+     "coconut"
+    ],
+    "calls": [
+     "Letisia mamy !",
+     "Voanio !"
+    ],
+    "ad": "LETCHIS FRAIS",
+    "basis": "saison documentée"
+   }
+  ],
+  "rn4-nord": [
+   {
+    "km": 48,
+    "kind": "repair",
+    "goods": [],
+    "calls": [
+     "Vola kely, tompoko !",
+     "Nototofanay ny lavaka !"
+    ],
+    "ad": "ATTENTION\nROUTE REBOUCHÉE À LA TERRE",
+    "basis": "documenté"
+   },
+   {
+    "km": 100,
+    "kind": "stalls",
+    "goods": [
+     "cassava",
+     "fruit",
+     "peanuts"
+    ],
+    "calls": [
+     "Mangahazo !",
+     "Voankazo !"
+    ],
+    "ad": "ANKAZOBE\nÉTALS DE BORD DE ROUTE",
+    "basis": "documenté"
+   },
+   {
+    "km": 190,
+    "kind": "stalls",
+    "goods": [
+     "charcoal"
+    ],
+    "calls": [
+     "Saribao !",
+     "Gony iray, tompoko ?"
+    ],
+    "ad": "VILLAGE CHARBONNIER",
+    "basis": "documenté"
+   },
+   {
+    "km": 255,
+    "kind": "repair",
+    "goods": [],
+    "calls": [
+     "Vola kely, tompoko !",
+     "Miadana azafady !"
+    ],
+    "ad": "ROUTE REBOUCHÉE",
+    "basis": "documenté"
+   },
+   {
+    "km": 420,
+    "kind": "stalls",
+    "goods": [
+     "charcoal",
+     "mango"
+    ],
+    "calls": [
+     "Saribao !",
+     "Manga !"
+    ],
+    "ad": "CHARBON · MANGUES",
+    "basis": "estimation"
+   }
+  ]
+ },
+ "sources": [
+  "https://www.madacamp.com/Taxi-brousse",
+  "https://fr.allafrica.com/stories/202612170553.html",
+  "https://fr.allafrica.com/stories/202601240080.html",
+  "https://fr.allafrica.com/stories/202512090371.html",
+  "lexpress.mg (RN4 : remblayeurs, village charbonnier, étals d'Ankazobe)"
+ ]
+}
