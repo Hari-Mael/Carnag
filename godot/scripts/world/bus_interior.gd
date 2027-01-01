@@ -17,8 +17,8 @@ const STYLES := {
 	"hyundai-county": "coach",
 	"mazda-bt50": "pickup",
 	"kia-carnival": "leather",
-	"chevrolet-camaro-noire": "pickup",
-	"chevrolet-camaro-jaune": "pickup",
+	"chevrolet-camaro-noire": "coupe",
+	"chevrolet-camaro-jaune": "coupe",
 }
 static var _cabins := {}
 
@@ -426,6 +426,8 @@ func _seat_positions(capacity: int) -> Array:
 	var front := _front
 	if _style == "leather":
 		result = [Vector3(0.42, 0.5, front + 1.7), Vector3(-0.52, 0.5, front + 2.9), Vector3(0.0, 0.5, front + 2.9), Vector3(0.52, 0.5, front + 2.9), Vector3(-0.62, 0.5, front + 4.1), Vector3(0.0, 0.5, front + 4.1), Vector3(0.62, 0.5, front + 4.1)]
+	elif _style == "coupe":
+		result = [Vector3(0.42, 0.5, front + 1.7), Vector3(-0.42, 0.5, front + 2.75), Vector3(0.42, 0.5, front + 2.75), Vector3(0.0, 0.5, front + 2.75)]
 	elif _style == "pickup":
 		result = [Vector3(0.42, 0.5, front + 1.3), Vector3(-0.66, 0.5, front + 2.5), Vector3(-0.22, 0.5, front + 2.5), Vector3(0.22, 0.5, front + 2.5), Vector3(0.66, 0.5, front + 2.5)]
 	else:

@@ -13,3 +13,7 @@ Tous les modèles de ce dossier sont déclarés sous licence CC0 1.0 par leur é
 
 Fichiers récupérés via github.com/elikhademi68-sketch/Global-Automotive-3D-Assets (décembre 2026).
 Ces modèles sont des approximations et non des reproductions des véhicules nommés dans le jeu.
+
+## chevrolet-camaro-noire.glb, chevrolet-camaro-jaune.glb
+
+Modèles originaux générés pour ce projet (approximation d'un coupé Camaro de 6e génération), sans logo ni emblème. « Chevrolet » et « Camaro » sont des marques de General Motors.

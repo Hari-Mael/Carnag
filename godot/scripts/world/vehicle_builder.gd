@@ -15,12 +15,12 @@ const WHITE_TRIM := Color(0.96, 0.96, 0.96)
 
 const SPECS := {
 	"chevrolet-camaro-noire": {
-		"length": 4.8, "height": 1.3, "width": 1.9, "slope": 0.3, "axles": 1,
+		"length": 4.8, "height": 1.35, "width": 1.9, "slope": 0.3, "axles": 1,
 		"base": Color(0.03, 0.03, 0.035), "accent": Color(0.08, 0.08, 0.09),
 		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
 	},
 	"chevrolet-camaro-jaune": {
-		"length": 4.8, "height": 1.3, "width": 1.9, "slope": 0.3, "axles": 1,
+		"length": 4.8, "height": 1.35, "width": 1.9, "slope": 0.3, "axles": 1,
 		"base": Color(0.98, 0.78, 0.05), "accent": Color(0.08, 0.08, 0.09),
 		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
 	},
