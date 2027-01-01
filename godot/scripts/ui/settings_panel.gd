@@ -12,10 +12,15 @@ var _music: HSlider
 
 func setup(settings: GameSettings, radio: RadioPanel) -> void:
 	_settings = settings
-	custom_minimum_size = Vector2(340.0, 0.0)
+	custom_minimum_size = Vector2(360.0, 0.0)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(360.0, 500.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	add_child(box)
+	box.custom_minimum_size = Vector2(340.0, 0.0)
+	scroll.add_child(box)
 	var title := Label.new()
 	title.text = "PARAMÈTRES"
 	title.add_theme_font_size_override("font_size", 18)

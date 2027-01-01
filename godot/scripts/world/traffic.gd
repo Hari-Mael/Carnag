@@ -47,14 +47,23 @@ func _place(mover: Dictionary) -> void:
 	(mover["node"] as Node3D).transform = _path.pose(float(mover["s"]), float(mover["lateral"]), 0.06, float(mover["yaw"]))
 
 
+static var _car_prototypes: Dictionary = {}
+
+
+static func car_prototype(vehicle_id: String) -> Node3D:
+	if not _car_prototypes.has(vehicle_id):
+		var car := Node3D.new()
+		var model := Node3D.new()
+		model.rotation_degrees.y = 180.0
+		car.add_child(model)
+		VehicleBuilder.build(model, vehicle_id)
+		_car_prototypes[vehicle_id] = car
+	return _car_prototypes[vehicle_id]
+
+
 func _make_car(rng: RandomNumberGenerator) -> Node3D:
-	var car := Node3D.new()
-	var model := Node3D.new()
-	model.rotation_degrees.y = 180.0
-	car.add_child(model)
 	var vehicles: Array = GameData.vehicles()
-	VehicleBuilder.build(model, String(vehicles[rng.randi_range(0, vehicles.size() - 1)]["id"]))
-	return car
+	return car_prototype(String(vehicles[rng.randi_range(0, vehicles.size() - 1)]["id"])).duplicate()
 
 func _make_person(rng: RandomNumberGenerator) -> Node3D:
 	var root := Node3D.new()

@@ -72,14 +72,24 @@ var _gauge: SpeedGauge
 var _menu_layer: Control
 var _fuel_bar: ProgressBar
 var _health_bar: ProgressBar
-var _belt_button: UiRoundButton
 var _toast: PanelContainer
 var _toast_time := 0.0
+var _settings: GameSettings
+var _settings_panel: SettingsPanel
+var _radio_panel: RadioPanel
+var _steer_buttons: Array = []
+var _belt_menu: Button
+var _history: PanelContainer
+var _history_label: Label
+var _history_lines: Array = []
+var _history_time := 0.0
 var _last_weather_id := ""
 
 
 func _ready() -> void:
 	_rng.randomize()
+	_settings = GameSettings.new()
+	_settings.load_file()
 	var vehicle: Dictionary = GameData.vehicles()[0]
 	_vehicle_speed_factor = float(vehicle["speed"])
 	_sim = TaxiSimulation.new(GameData.circuits(), vehicle, _rng, GameData.road_traffic(), GameData.GAUGE_MAX, DEFAULT_MONTH)
@@ -96,6 +106,7 @@ func _ready() -> void:
 	_build_hud()
 	_refresh_stations()
 	_apply_selection()
+	_apply_driving_mode()
 	_sync_visuals()
 
 
@@ -151,6 +162,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_history_time -= delta
+	_history.visible = _history_time > 0.0
 	_update_boarding(delta)
 	_toast_time -= delta
 	_toast.visible = _toast_time > 0.0
@@ -164,7 +177,7 @@ func _process(delta: float) -> void:
 		if part is Node3D and part != _interior and not part is CollisionShape3D:
 			(part as Node3D).visible = not cockpit
 	_weather_fx.follow(_bus.global_position)
-	_steering_hud.visible = _view != 1
+	_steering_hud.visible = _view != 1 and _settings.driving_mode == GameSettings.MODE_WHEEL
 	_interior.visible = _view == 1
 	_crowd.update(delta, _travelled(), _lateral, _speed_kmh)
 
@@ -390,9 +403,18 @@ func _build_hud_status(root: Control) -> void:
 	_fuel_bar = _hud_bar(bars, "ESSENCE", UiKit.GREEN)
 	_health_bar = _hud_bar(bars, "ÉTAT", UiKit.BLUE)
 
-	var pause := UiRoundButton.create("pause", 68.0)
-	pause.pressed.connect(func() -> void: _menu_layer.visible = true)
-	UiKit.place(pause, root, Control.PRESET_TOP_RIGHT, Rect2(-82, 12, 68, 68))
+	var menu_button := UiKit.button("MENU", UiKit.BLUE, Vector2(120.0, 52.0), 20)
+	menu_button.pressed.connect(func() -> void: _menu_layer.visible = true)
+	UiKit.place(menu_button, root, Control.PRESET_TOP_RIGHT, Rect2(-132, 74, 120, 52))
+
+	_history = _card()
+	_history.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_history.visible = false
+	UiKit.place(_history, root, Control.PRESET_TOP_LEFT, Rect2(20, 110, 340, 0))
+	_history_label = UiKit.label("", 15)
+	_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_history_label.custom_minimum_size = Vector2(316, 0)
+	_history.add_child(_history_label)
 
 	_toast = _card()
 	_toast.add_theme_stylebox_override("panel", UiKit.box(Color(0.23, 0.08, 0.42, 0.88), 0.1, UiKit.PURPLE))
@@ -434,16 +456,14 @@ func _build_hud_controls(root: Control) -> void:
 	_steering_hud.visible = false
 	root.add_child(_steering_hud)
 
-	_round_action(root, "view", Control.PRESET_TOP_LEFT, Rect2(20, 150, 66, 66), _on_view_pressed)
-	_round_action(root, "horn", Control.PRESET_TOP_LEFT, Rect2(98, 150, 66, 66), _on_horn_pressed)
-	_round_action(root, "door", Control.PRESET_TOP_LEFT, Rect2(176, 150, 66, 66), _on_arrive_pressed)
-	_belt_button = _round_action(root, "belt", Control.PRESET_TOP_RIGHT, Rect2(-88, 100, 74, 74), func() -> void: _sim.toggle_belt())
+	_steering_hud.steer_dragged.connect(func(value: float) -> void: _steer = value if _settings.driving_mode == GameSettings.MODE_WHEEL else _steer)
 
 	for side in [-1, 1]:
 		var steer := UiRoundButton.create("left" if side < 0 else "right", 132.0)
 		steer.button_down.connect(func() -> void: _steer = float(side))
 		steer.button_up.connect(func() -> void: _steer = 0.0)
 		UiKit.place(steer, root, Control.PRESET_BOTTOM_LEFT, Rect2(24 if side < 0 else 180, -160, 132, 132))
+		_steer_buttons.append(steer)
 
 	_gauge = SpeedGauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -487,20 +507,34 @@ func _build_menu(root: Control) -> void:
 	UiKit.place(back, _menu_layer, Control.PRESET_TOP_LEFT, Rect2(24, 22, 100, 56))
 
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 14)
-	UiKit.place(grid, _menu_layer, Control.PRESET_TOP_LEFT, Rect2(40, 120, 440, 0))
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 12)
+	UiKit.place(grid, _menu_layer, Control.PRESET_TOP_LEFT, Rect2(40, 120, 680, 0))
 	_add_grid_button(grid, "Trajet", func() -> void: _trip_panel.visible = not _trip_panel.visible)
+	_add_grid_button(grid, "Paramètres", func() -> void: _settings_panel.visible = true)
 	_add_grid_button(grid, "Carte", _toggle_map)
 	_add_grid_button(grid, "Réserver", func() -> void: _booking_panel.visible = not _booking_panel.visible)
+	_add_grid_button(grid, "Départ", _on_depart_pressed)
+	_add_grid_button(grid, "Garage", func() -> void: get_tree().change_scene_to_file("res://scenes/garage.tscn"))
+	_add_grid_button(grid, "Porte", _on_arrive_pressed)
 	_add_grid_button(grid, "Plein", _on_refuel_pressed)
 	_add_grid_button(grid, "Réparer", _on_repair_pressed)
 	_add_grid_button(grid, "Chauffeur", _on_driver_pressed)
 	_add_grid_button(grid, "Repas 1 h", _on_meal_pressed)
 	_add_grid_button(grid, "Pause 15 min", _on_pause_pressed)
-	_add_grid_button(grid, "Départ", _on_depart_pressed)
-	_add_grid_button(grid, "Garage", func() -> void: get_tree().change_scene_to_file("res://scenes/garage.tscn"))
+	_add_grid_button(grid, "Vue", _on_view_pressed)
+	_add_grid_button(grid, "Klaxon", _on_horn_pressed)
+	_belt_menu = _add_grid_button(grid, "Ceinture", func() -> void: _sim.toggle_belt())
+
+	_radio_panel = RadioPanel.new()
+	_radio_panel.setup(_settings)
+	_radio_panel.set_music_volume(_settings.music_volume)
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.setup(_settings, _radio_panel)
+	_settings_panel.visible = false
+	UiKit.place(_settings_panel, root, Control.PRESET_CENTER_LEFT, Rect2(60, -260, 360, 520))
+	_settings_panel.driving_mode_changed.connect(func(_mode: String) -> void: _apply_driving_mode())
 
 	var details := _card()
 	UiKit.place(details, _menu_layer, Control.PRESET_TOP_RIGHT, Rect2(-520, 110, 480, 0))
@@ -514,12 +548,29 @@ func _build_menu(root: Control) -> void:
 		_labels[key] = label
 
 
-func _add_grid_button(parent: Control, text: String, action: Callable) -> void:
-	var button := UiKit.button(text.to_upper(), Color("173b63"), Vector2(211, 62), 19)
+func _add_grid_button(parent: Control, text: String, action: Callable) -> Button:
+	var button := UiKit.button(text.to_upper(), Color("173b63"), Vector2(211, 56), 17)
 	button.pressed.connect(func() -> void:
 		_menu_layer.visible = false
 		action.call())
 	parent.add_child(button)
+	return button
+
+
+func _apply_driving_mode() -> void:
+	var wheel := _settings.driving_mode == GameSettings.MODE_WHEEL
+	_steering_hud.visible = wheel and _view != 1
+	for button in _steer_buttons:
+		(button as Control).visible = not wheel
+
+
+func _add_history(line: String) -> void:
+	_history_lines.append(line)
+	while _history_lines.size() > 6:
+		_history_lines.pop_front()
+	_history_label.text = "Historique\n" + "\n".join(PackedStringArray(_history_lines))
+	_history_time = 10.0
+	_history.visible = true
 
 
 func _can_change_route() -> bool:
@@ -647,6 +698,8 @@ func _update_boarding(delta: float) -> void:
 	_boarding_timer = BOARD_INTERVAL
 	if _queue.is_empty() or not _sim.board_next():
 		return
+	var boarded: Dictionary = _sim.reservations()[_sim.boarded_count() - 1]
+	_add_history("Monte : %s" % String(boarded["name"]))
 	var body: MeshInstance3D = _queue.pop_front()
 	for index in range(_queue.size()):
 		_queue[index].position = _queue_position(index)
@@ -668,9 +721,16 @@ func _on_depart_pressed() -> void:
 
 
 func _on_arrive_pressed() -> void:
+	var leaving: Array = []
+	for person in _sim.reservations():
+		if int(person["dest"]) == _sim.current_step() + 1:
+			leaving.append(String(person["name"]))
 	if _sim.arrive():
 		_speed_kmh = 0.0
 		_booking.refresh()
+		var town := String(_sim.cities()[_sim.current_step()]["name"])
+		for name in leaving:
+			_add_history("Descend à %s : %s" % [town, name])
 
 
 func _on_departure_selected(index: int) -> void:
@@ -832,9 +892,7 @@ func _sync_visuals() -> void:
 	_fuel_bar.value = _sim.fuel()
 	_health_bar.value = _sim.health()
 	var belt_color := UiKit.GREEN if _sim.belt_fastened() else UiKit.RED
-	if _belt_button.fill != belt_color:
-		_belt_button.fill = belt_color
-		_belt_button.queue_redraw()
+	_belt_menu.modulate = belt_color
 	_labels["passengers"].text = "Passagers : %d / %d" % [_sim.reservations().size(), _sim.capacity()]
 	_labels["gare"].text = "En route · %d à bord" % _sim.boarded_count() if _sim.has_departed() else "Gare : %d à monter · %d à bord" % [_sim.waiting_to_board(), _sim.boarded_count()]
 	_labels["month"].text = "Mois du voyage : %d" % _sim.month()

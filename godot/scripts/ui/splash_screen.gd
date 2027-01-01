@@ -7,6 +7,11 @@ var _elapsed := 0.0
 var _shown := 0.0
 var _bar: ProgressBar
 var _status: Label
+var _menu: VBoxContainer
+var _settings: GameSettings
+var _settings_panel: SettingsPanel
+var _radio: RadioPanel
+var _warm_ids: Array = []
 
 
 func _ready() -> void:
@@ -46,17 +51,59 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("background", UiKit.box(Color(0, 0, 0, 0.55), 0.3, Color.TRANSPARENT, 0))
 	_bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.BLUE, 0.3, Color.TRANSPARENT, 0))
 	UiKit.place(_bar, self, Control.PRESET_BOTTOM_RIGHT, Rect2(-520, -40, 490, 10))
+
+	_menu = VBoxContainer.new()
+	_menu.add_theme_constant_override("separation", 14)
+	_menu.visible = false
+	UiKit.place(_menu, self, Control.PRESET_CENTER_RIGHT, Rect2(-300, -150, 260, 300))
+	_add_menu_button("DÉMARRER", UiKit.box(Color(1.0, 0.55, 0.1), 0.25, Color.TRANSPARENT, 0), _on_start_pressed)
+	_add_menu_button("OPTIONS", UiKit.box(Color(0.04, 0.05, 0.08, 0.85), 0.25, Color.TRANSPARENT, 0), func() -> void: _settings_panel.visible = not _settings_panel.visible)
+	_add_menu_button("QUITTER", UiKit.box(Color(0.04, 0.05, 0.08, 0.85), 0.25, Color.TRANSPARENT, 0), func() -> void: get_tree().quit())
+
+	_settings = GameSettings.new()
+	_settings.load_file()
+	_radio = RadioPanel.new()
+	_radio.setup(_settings)
+	_radio.set_music_volume(_settings.music_volume)
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.setup(_settings, _radio)
+	_settings_panel.visible = false
+	UiKit.place(_settings_panel, self, Control.PRESET_CENTER_LEFT, Rect2(60, -260, 360, 520))
+
+	for vehicle in GameData.vehicles():
+		_warm_ids.append(String(vehicle["id"]))
 	ResourceLoader.load_threaded_request(GARAGE_SCENE)
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if not _warm_ids.is_empty():
+		Traffic.car_prototype(String(_warm_ids.pop_back()))
 	var progress: Array = []
 	var state := ResourceLoader.load_threaded_get_status(GARAGE_SCENE, progress)
 	var loaded := 1.0 if state == ResourceLoader.THREAD_LOAD_LOADED else float(progress[0] if not progress.is_empty() else 0.0)
-	_shown = minf(loaded, _elapsed / MINIMUM_SECONDS)
+	var ready_assets := _warm_ids.is_empty()
+	_shown = minf(minf(loaded, _elapsed / MINIMUM_SECONDS), 1.0 if ready_assets else 0.99)
 	_bar.value = _shown * 100.0
 	_status.text = "Chargement…  %d %%" % int(_shown * 100.0)
-	if state == ResourceLoader.THREAD_LOAD_LOADED and _shown >= 1.0:
-		set_process(false)
-		get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(GARAGE_SCENE))
+	if _shown >= 1.0 and not _menu.visible:
+		_menu.visible = true
+		_status.text = ""
+		_bar.visible = false
+
+
+func _on_start_pressed() -> void:
+	set_process(false)
+	get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(GARAGE_SCENE))
+
+
+func _add_menu_button(text: String, style: StyleBoxFlat, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(260.0, 60.0)
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("hover", style)
+	button.add_theme_stylebox_override("pressed", style)
+	button.pressed.connect(action)
+	_menu.add_child(button)
