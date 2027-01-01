@@ -1,8 +1,6 @@
 class_name CityBuilder
 extends Node3D
 
-var _material_cache: Dictionary = {}
-
 const SHOP_NAMES := ["HOTELY", "ÉPICERIE", "PHARMACIE", "BOULANGERIE", "MOBILE MONEY", "QUINCAILLERIE", "COIFFURE", "BANQUE"]
 const POLE_COLOR := Color(0.3, 0.3, 0.32)
 const SIDEWALK_EDGE_X := 6.5
@@ -159,9 +157,6 @@ func _box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
 
 
 func _material(color: Color) -> StandardMaterial3D:
-	var key := color.to_html()
-	if not _material_cache.has(key):
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		_material_cache[key] = material
-	return _material_cache[key]
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	return material

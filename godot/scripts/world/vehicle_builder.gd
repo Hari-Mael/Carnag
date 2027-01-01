@@ -1,8 +1,6 @@
 class_name VehicleBuilder
 extends RefCounted
 
-static var _material_cache: Dictionary = {}
-
 const SECTIONS := 30
 const POINTS := 28
 const SUPERELLIPSE := 0.4
@@ -357,9 +355,6 @@ static func _box(root: Node3D, size: Vector3, pos: Vector3, color: Color) -> Mes
 
 
 static func _material(color: Color) -> StandardMaterial3D:
-	var key := color.to_html()
-	if not _material_cache.has(key):
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		_material_cache[key] = material
-	return _material_cache[key]
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	return material

@@ -72,7 +72,7 @@ func _town(info: Dictionary, z: float, urban: bool, rng: RandomNumberGenerator) 
 func _vendor_stall(at: Vector3, side: float, goods: String, call: String, speaks: bool, rng: RandomNumberGenerator) -> void:
 	var yaw := -90.0 * side
 	RoadsideKit.stall(self, at, yaw, goods, rng)
-	var seller := RoadsideKit.person(self, at + Vector3(side * 0.85, 0, rng.randf_range(-0.4, 0.4)), yaw, rng)
+	var seller := RoadsideKit.person(self, at + Vector3(side * 0.85, 0, rng.randf_range(-0.4, 0.4)), yaw, rng, "wave" if speaks else "")
 	if speaks:
 		RoadsideKit.speech(seller, call, Vector3(0, 2.75, 0))
 
@@ -80,10 +80,10 @@ func _vendor_stall(at: Vector3, side: float, goods: String, call: String, speaks
 func _advertiser(at: Vector3, call: String, rng: RandomNumberGenerator) -> void:
 	var yaw := -65.0 if at.x > 0.0 else 65.0
 	var caller := RoadsideKit.person(self, at, yaw, rng, "sign")
-	WorldKit.box(caller, Vector3(0.9, 0.55, 0.05), Vector3(0, 1.65, 0.55), WorldKit.flat(Color("fdf6e0")))
-	var board := WorldKit.text(caller, call, Vector3(0, 1.65, 0.59), 22, Color("8a1c10"))
+	WorldKit.box(caller, Vector3(0.8, 0.46, 0.04), Vector3(0, 1.22, 0.46), WorldKit.flat(Color("fdf6e0")))
+	var board := WorldKit.text(caller, call, Vector3(0, 1.22, 0.49), 22, Color("8a1c10"))
 	board.outline_size = 0
-	board.pixel_size = minf(0.008, 0.82 / (call.length() * 22.0 * 0.6))
+	board.pixel_size = minf(0.008, 0.74 / (call.length() * 22.0 * 0.6))
 	RoadsideKit.speech(caller, call, Vector3(0, 2.45, 0))
 
 

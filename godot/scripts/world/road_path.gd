@@ -20,33 +20,8 @@ var _km_to_world := 2.0
 
 static func create(circuit_id: String, cities: Array, km_to_world: float) -> RoadPath:
 	var path := RoadPath.new()
-	if circuit_id.ends_with("-retour"):
-		var total := float(cities[cities.size() - 1]["km"])
-		var forward_cities: Array = []
-		for index in range(cities.size() - 1, -1, -1):
-			var city: Dictionary = cities[index].duplicate()
-			city["km"] = total - float(cities[index]["km"])
-			forward_cities.append(city)
-		var forward := RoadPath.new()
-		forward._build(circuit_id.trim_suffix("-retour"), forward_cities, km_to_world)
-		path._adopt_reversed(forward)
-	else:
-		path._build(circuit_id, cities, km_to_world)
+	path._build(circuit_id, cities, km_to_world)
 	return path
-
-
-func _adopt_reversed(forward: RoadPath) -> void:
-	length = forward.length
-	_km_to_world = forward._km_to_world
-	_sections = forward._sections
-	var count := forward._points.size()
-	for index in range(count):
-		var source := count - 1 - index
-		_points.append(forward._points[source])
-		_headings.append(forward._headings[source] + PI)
-	var origin := _points[int(MARGIN / STEP)]
-	for index in range(count):
-		_points[index] = _points[index] - origin
 
 
 func _build(circuit_id: String, cities: Array, km_to_world: float) -> void:
@@ -156,9 +131,6 @@ func bend(root: Node3D) -> void:
 		if not child is Node3D:
 			continue
 		var node := child as Node3D
-		if node is MultiMeshInstance3D:
-			_bend_multimesh(node as MultiMeshInstance3D)
-			continue
 		var at := node.position
 		var mesh := node as MeshInstance3D
 		if mesh != null and mesh.mesh is BoxMesh and (mesh.mesh as BoxMesh).size.z > 16.0:
@@ -169,13 +141,3 @@ func bend(root: Node3D) -> void:
 			continue
 		var turn := Basis(Vector3.UP, -heading(-at.z))
 		node.transform = Transform3D(turn * node.transform.basis, point(-at.z, at.x, at.y))
-
-
-func _bend_multimesh(instance: MultiMeshInstance3D) -> void:
-	var multi := instance.multimesh
-	if multi == null:
-		return
-	for index in range(multi.instance_count):
-		var local := multi.get_instance_transform(index)
-		var at := local.origin
-		multi.set_instance_transform(index, pose(-at.z, at.x, at.y) * Transform3D(local.basis, Vector3.ZERO))

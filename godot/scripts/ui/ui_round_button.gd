@@ -48,10 +48,6 @@ func _draw() -> void:
 		"door":
 			_line([Vector2(-0.55, 0.85), Vector2(-0.55, -0.85), Vector2(0.55, -0.85), Vector2(0.55, 0.85), Vector2(-0.55, 0.85)], center, u, width)
 			draw_circle(center + Vector2(0.22, 0.05) * u, 0.13 * u, ink)
-		"hazard":
-			_line([Vector2(0.0, -0.85), Vector2(0.85, 0.7), Vector2(-0.85, 0.7), Vector2(0.0, -0.85)], center, u, width)
-			draw_rect(Rect2(center + Vector2(-0.08, -0.35) * u, Vector2(0.16, 0.7) * u), ink)
-			draw_circle(center + Vector2(0.0, 0.45) * u, 0.1 * u, ink)
 
 
 func _line(points: Array, center: Vector2, unit: float, width: float) -> void:

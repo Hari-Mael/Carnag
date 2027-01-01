@@ -8,10 +8,8 @@ const DRIVER_X := -0.42
 const SPEED_MAX_KMH := 120.0
 const GAUGE_SWEEP_DEGREES := 270.0
 const STEERING_MAX_DEGREES := 120.0
-const PASSENGER_COLORS := [
-	Color(0.9, 0.75, 0.2), Color(0.25, 0.55, 0.9), Color(0.85, 0.35, 0.35),
-	Color(0.6, 0.4, 0.8), Color(0.95, 0.6, 0.2), Color(0.3, 0.75, 0.75),
-]
+const PASSENGER_SEAT_HEIGHT := 0.5
+const DRIVER_CLEARANCE := 2.35
 const STYLES := {
 	"mercedes-sprinter": "van",
 	"renault-master": "van",
@@ -58,11 +56,7 @@ func build(capacity: int, vehicle_id: String = "mercedes-sprinter") -> void:
 
 func update_passengers(occupied: int) -> void:
 	for index in range(_seats.size()):
-		var seat: Dictionary = _seats[index]
-		var head: MeshInstance3D = seat["head"]
-		head.visible = index < occupied
-		if head.visible:
-			head.material_override = _material(PASSENGER_COLORS[index % PASSENGER_COLORS.size()])
+		(_seats[index]["body"] as Node3D).visible = index < occupied
 
 
 func update_dashboard(speed_kmh: float, fuel_percent: float, health_percent: float) -> void:
@@ -429,27 +423,23 @@ func _seat_positions(capacity: int) -> Array:
 	var result: Array = []
 	var front := _front
 	if _style == "leather":
-		result = [Vector3(-0.42, 0.5, front + 1.7), Vector3(0.42, 0.5, front + 1.7), Vector3(-0.42, 0.5, front + 2.9), Vector3(0.42, 0.5, front + 2.9), Vector3(-0.62, 0.5, front + 4.1), Vector3(0.0, 0.5, front + 4.1), Vector3(0.62, 0.5, front + 4.1)]
+		result = [Vector3(0.42, 0.5, front + 1.7), Vector3(-0.52, 0.5, front + 2.9), Vector3(0.0, 0.5, front + 2.9), Vector3(0.52, 0.5, front + 2.9), Vector3(-0.62, 0.5, front + 4.1), Vector3(0.0, 0.5, front + 4.1), Vector3(0.62, 0.5, front + 4.1)]
 	elif _style == "pickup":
-		result = [Vector3(-0.42, 0.5, front + 1.0), Vector3(0.42, 0.5, front + 1.0), Vector3(-0.62, 0.5, front + 2.4), Vector3(0.0, 0.5, front + 2.4), Vector3(0.62, 0.5, front + 2.4)]
+		result = [Vector3(0.42, 0.5, front + 1.3), Vector3(-0.66, 0.5, front + 2.5), Vector3(-0.22, 0.5, front + 2.5), Vector3(0.22, 0.5, front + 2.5), Vector3(0.66, 0.5, front + 2.5)]
 	else:
 		var columns: Array = [-0.7, 0.0, 0.7]
-		var start := -_length * 0.5 + 2.0
 		var step := 0.75
 		if _style == "minibus":
 			columns = [-0.6, -0.15, 0.5]
-			start = -_length * 0.5 + 2.2
 			step = 0.8
 		elif _style == "coach":
 			columns = [-0.85, -0.4, 0.4, 0.85]
-			start = -_length * 0.5 + 2.2
-			step = 0.75
-		var index := 0
-		while index < capacity:
-			var row := index / columns.size()
-			var column := index % columns.size()
-			result.append(Vector3(float(columns[column]), 0.5, start + row * step))
-			index += 1
+		var start := front + DRIVER_CLEARANCE
+		var rows := ceili(float(capacity) / columns.size())
+		if rows > 1:
+			step = minf(step, (_length * 0.5 - 0.45 - start) / (rows - 1))
+		for index in range(capacity):
+			result.append(Vector3(float(columns[index % columns.size()]), 0.5, start + (index / columns.size()) * step))
 	return result.slice(0, capacity)
 
 
@@ -457,15 +447,11 @@ func _build_seats(capacity: int) -> void:
 	for pos in _seat_positions(capacity):
 		var base_pos: Vector3 = pos
 		WorldKit.model(self, "car_front_seat", Vector3(base_pos.x, 0.09, base_pos.z), 1.25, 180.0, 40.0).scale = Vector3(0.75, 1.0, 0.9)
-		var head := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.13
-		sphere.height = 0.28
-		head.mesh = sphere
-		head.position = base_pos + Vector3(0.0, 0.95, -0.02)
-		head.visible = false
-		add_child(head)
-		_seats.append({"head": head})
+		var body := People.spawn(self, _seats.size() * 5 + 1, "sit")
+		body.position = base_pos + Vector3(0.0, PASSENGER_SEAT_HEIGHT, 0.05)
+		body.rotation_degrees.y = 180.0
+		body.visible = false
+		_seats.append({"body": body})
 
 
 func _material(color: Color) -> StandardMaterial3D:

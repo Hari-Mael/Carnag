@@ -2,7 +2,6 @@ class_name RoadsideKit
 extends RefCounted
 
 const VIEW := 120.0
-const SKIN := [Color("8a5a3c"), Color("6f4630"), Color("a06c48")]
 const CLOTHES := [Color("c8352e"), Color("1f6fb5"), Color("e0a020"), Color("2f8a4c"), Color("7b3f98"), Color("d96a1c"), Color("e8e4d8"), Color("2b2f3a")]
 
 const HEAPS := {
@@ -17,42 +16,39 @@ static func person(parent: Node3D, at: Vector3, yaw: float, rng: RandomNumberGen
 	root.position = at
 	root.rotation_degrees.y = yaw
 	parent.add_child(root)
-	var skin := WorldKit.flat(SKIN[rng.randi() % SKIN.size()])
-	var shirt := WorldKit.flat(CLOTHES[rng.randi() % CLOTHES.size()])
-	var woman := rng.randf() < 0.5
-	var lower := WorldKit.flat(CLOTHES[rng.randi() % CLOTHES.size()].darkened(0.2))
-	for x in [-0.11, 0.11]:
-		WorldKit.cylinder(root, 0.07, 0.09, 0.8, Vector3(x, 0.4, 0), skin if woman else lower)
-	if woman:
-		WorldKit.cylinder(root, 0.31, 0.19, 0.62, Vector3(0, 0.77, 0), lower)
-	WorldKit.cylinder(root, 0.19, 0.25, 0.65, Vector3(0, 1.17, 0), shirt)
-	WorldKit.sphere(root, 0.16, 0.34, Vector3(0, 1.68, 0), skin)
-	var raised := carry in ["tray", "sign", "bag"]
-	for side in [-1.0, 1.0]:
-		var reaching: bool = raised and (side > 0.0 or carry != "bag")
-		WorldKit.cylinder(root, 0.05, 0.06, 0.62, Vector3(side * 0.29, 1.28 if reaching else 1.14, 0.22 if reaching else 0.0), shirt, Vector3(-68 if reaching else 0, 0, side * 8.0))
-	if rng.randf() < 0.6:
+	var pose := "stand"
+	if carry in ["tray", "sign"]:
+		pose = "carry"
+	elif carry == "wave":
+		pose = "wave"
+	var body := People.spawn(root, rng.randi_range(0, People.AVATARS.size() - 1), pose)
+	body.name = "Body"
+	body.set_meta("pose", pose)
+	var top := body.mesh.get_aabb().end.y
+	if carry != "basket" and carry != "sack" and rng.randf() < 0.35:
 		var straw := WorldKit.flat(Color("d8bd78"))
-		WorldKit.cylinder(root, 0.29, 0.29, 0.03, Vector3(0, 1.8, 0), straw)
-		WorldKit.cylinder(root, 0.17, 0.13, 0.15, Vector3(0, 1.88, 0), straw)
-	if woman:
-		WorldKit.box(root, Vector3(0.5, 0.34, 0.06), Vector3(0, 1.32, -0.2), WorldKit.flat(Color("f1ece0")), Vector3(0, 0, 14))
+		WorldKit.cylinder(root, 0.23, 0.23, 0.02, Vector3(0, top - 0.08, 0.01), straw)
+		WorldKit.cylinder(root, 0.13, 0.1, 0.1, Vector3(0, top - 0.02, 0.01), straw)
 	match carry:
 		"tray":
-			WorldKit.box(root, Vector3(0.72, 0.05, 0.4), Vector3(0, 1.22, 0.5), WorldKit.flat(Color("9a7046")))
+			WorldKit.box(root, Vector3(0.62, 0.04, 0.34), Vector3(0, 1.04, 0.42), WorldKit.flat(Color("9a7046")))
 			var food := WorldKit.flat([Color("e2a83c"), Color("c92c4a"), Color("d8c08a")][rng.randi() % 3])
 			for index in range(6):
-				WorldKit.sphere(root, 0.075, 0.12, Vector3(-0.24 + index % 3 * 0.24, 1.3, 0.41 + index / 3 * 0.17), food)
+				WorldKit.sphere(root, 0.065, 0.11, Vector3(-0.2 + index % 3 * 0.2, 1.11, 0.34 + index / 3 * 0.15), food)
 		"basket":
-			WorldKit.cylinder(root, 0.22, 0.34, 0.2, Vector3(0, 2.0, 0), WorldKit.flat(Color("a97c45")))
+			WorldKit.cylinder(root, 0.17, 0.28, 0.16, Vector3(0, top + 0.07, 0), WorldKit.flat(Color("a97c45")))
 			for index in range(5):
-				WorldKit.sphere(root, 0.09, 0.16, Vector3(cos(index * 1.26) * 0.17, 2.13, sin(index * 1.26) * 0.17), WorldKit.flat(Color("e0a020")))
+				WorldKit.sphere(root, 0.07, 0.13, Vector3(cos(index * 1.26) * 0.13, top + 0.17, sin(index * 1.26) * 0.13), WorldKit.flat(Color("e0a020")))
 		"bag":
-			WorldKit.box(root, Vector3(0.5, 0.42, 0.28), Vector3(0.44, 1.5, 0.1), WorldKit.flat(Color("35405a")))
+			WorldKit.box(root, Vector3(0.22, 0.34, 0.44), Vector3(0.38, 0.62, 0.02), WorldKit.flat(Color("35405a")))
 		"sack":
-			WorldKit.sphere(root, 0.3, 0.72, Vector3(0, 2.05, -0.05), WorldKit.flat(Color("cfc6ae"))).rotation_degrees.z = 90.0
+			WorldKit.sphere(root, 0.22, 0.58, Vector3(0, top + 0.16, 0), WorldKit.flat(Color("cfc6ae"))).rotation_degrees.z = 90.0
 	limit(root)
 	return root
+
+
+static func body_of(root: Node3D) -> MeshInstance3D:
+	return root.get_node("Body")
 
 
 static func speech(parent: Node3D, value: String, at: Vector3) -> Label3D:
@@ -194,7 +190,7 @@ static func pousse_pousse(parent: Node3D, at: Vector3, yaw: float, rng: RandomNu
 		WorldKit.cylinder(root, 0.16, 0.16, 0.11, Vector3(x, 0.55, -0.35), paint, Vector3(0, 0, 90))
 		WorldKit.box(root, Vector3(0.06, 0.06, 1.7), Vector3(x * 0.7, 0.8, 0.75), paint)
 		WorldKit.box(root, Vector3(0.05, 1.0, 0.05), Vector3(x * 0.85, 1.45, -0.72), black)
-	person(root, Vector3(0, 0, 1.25), 0.0, rng, "sign" if rng.randf() < 0.3 else "")
+	person(root, Vector3(0, 0, 1.25), 0.0, rng, "sign").name = "Puller"
 	limit(root)
 	return root
 
@@ -202,4 +198,5 @@ static func pousse_pousse(parent: Node3D, at: Vector3, yaw: float, rng: RandomNu
 static func limit(root: Node3D) -> void:
 	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh := child as MeshInstance3D
-		mesh.visibility_range_end = VIEW
+		if mesh.material_override != null:
+			mesh.visibility_range_end = VIEW

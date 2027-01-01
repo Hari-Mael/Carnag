@@ -27,7 +27,8 @@ func build(path: RoadPath, cities: Array, km_to_world: float) -> void:
 			_towns.append({"s": float(city["km"]) * km_to_world, "calls": info["calls"]})
 	for index in range(SIZE):
 		var node := RoadsideKit.person(self, Vector3.ZERO, 0.0, rng, ROLES[index])
-		var label := RoadsideKit.speech(node, "", Vector3(0, 2.5, 0))
+		var label := RoadsideKit.speech(node, "", Vector3(0, 2.3, 0))
+		label.pixel_size = 0.006
 		var side := -1.0 if index % 2 == 0 else 1.0
 		_members.append({
 			"node": node, "label": label, "side": side, "role": ROLES[index],
@@ -64,6 +65,13 @@ func update(delta: float, bus_s: float, bus_lateral: float, speed_kmh: float) ->
 		var at: Vector2 = (member["at"] as Vector2).move_toward(target, WALK_SPEED * delta)
 		member["at"] = at
 		var facing: float = -float(member["side"]) * PI * 0.5
+		var step: Vector2 = target - at
+		var body := RoadsideKit.body_of(member["node"])
+		if step.length() > 0.05:
+			facing = atan2(step.x, -step.y)
+			People.walk(body, Time.get_ticks_msec() * 0.001)
+		else:
+			People.rest(body, body.get_meta("pose"))
 		(member["node"] as Node3D).transform = _path.pose(float(town["s"]) + at.y, at.x, 0.06, facing)
 		var label: Label3D = member["label"]
 		var pool: Array = PORTER_CALLS if member["role"] == "bag" else calls
