@@ -11,7 +11,7 @@ const APPROACH_WORLD := 120.0
 const STATION_STOP_S := -4.0
 const STEER_LATERAL_SPEED := 4.0
 const CURVE_DRIFT := 0.6
-const CHASE_OFFSET := Vector3(0.0, 3.5, 9.0)
+const CHASE_OFFSET := Vector3(0.0, 2.6, 6.6)
 const COCKPIT_OFFSET := Vector3(0.0, 1.9, 0.6)
 const LOOK_AHEAD := Vector3(0.0, 1.2, -8.0)
 const JOURNAL_LINES := 6
@@ -42,7 +42,7 @@ var _steering_hud: SteeringWheelHud
 var _view := 0
 var _horn: AudioStreamPlayer
 const VIEW_NAMES := ["Poursuite", "Cockpit", "Côté gauche", "Côté droit", "Drone"]
-const VIEW_OFFSETS := [Vector3(0.0, 3.4, 8.2), Vector3(0.0, 1.9, 0.6), Vector3(-3.4, 1.8, 2.0), Vector3(3.4, 1.8, 2.0), Vector3(0.0, 16.0, 8.0)]
+const VIEW_OFFSETS := [Vector3(0.0, 2.6, 6.6), Vector3(0.0, 1.9, 0.6), Vector3(-3.4, 1.8, 2.0), Vector3(3.4, 1.8, 2.0), Vector3(0.0, 16.0, 8.0)]
 var _speed_kmh := 0.0
 var _lateral := 0.0
 var _approach_s := -APPROACH_WORLD
@@ -376,6 +376,7 @@ func _build_hud() -> void:
 	_booking_panel.visible = false
 	_booking = BookingPanel.new()
 	_booking.setup(_sim)
+	_booking.booking_done.connect(_on_booking_done)
 	_booking_panel.add_child(_booking)
 
 	_map_layer = Control.new()
@@ -719,6 +720,11 @@ func _on_depart_pressed() -> void:
 		return
 	if _sim.depart_from_station():
 		_refresh_queue()
+
+
+func _on_booking_done(message: String) -> void:
+	if message.begins_with("Réservation confirmée"):
+		_booking_panel.visible = false
 
 
 func _on_arrive_pressed() -> void:

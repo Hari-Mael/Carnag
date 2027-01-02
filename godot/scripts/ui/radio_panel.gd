@@ -3,13 +3,16 @@ extends PanelContainer
 
 const RADIO_DIR := "user://radio"
 const ALLOWED_EXTENSIONS := ["mp3", "ogg", "wav"]
+const AUDIO_EXTENSIONS := ["mp3", "ogg", "wav", "m4a", "flac", "aac", "opus"]
 
 var _settings: GameSettings
 var _player: AudioStreamPlayer
 var _list: VBoxContainer
 var _add_button: Button
 var _status: Label
-var _dialog: FileDialog
+var _browser: PanelContainer
+var _browser_path: Label
+var _browser_list: VBoxContainer
 var _pending_index := -1
 var _current := -1
 var _shuffle := false
@@ -41,12 +44,23 @@ func setup(settings: GameSettings) -> void:
 	_player = AudioStreamPlayer.new()
 	add_child(_player)
 	_player.finished.connect(_on_song_finished)
-	_dialog = FileDialog.new()
-	_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_dialog.access = FileDialog.ACCESS_FILESYSTEM
-	_dialog.filters = PackedStringArray(["*.mp3, *.ogg, *.wav ; Musique"])
-	_dialog.file_selected.connect(_on_file_selected)
-	add_child(_dialog)
+	_browser = PanelContainer.new()
+	_browser.visible = false
+	box.add_child(_browser)
+	var browser_box := VBoxContainer.new()
+	_browser.add_child(browser_box)
+	_browser_path = UiKit.label("", 12)
+	_browser_path.clip_text = true
+	browser_box.add_child(_browser_path)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(320.0, 240.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	browser_box.add_child(scroll)
+	_browser_list = VBoxContainer.new()
+	_browser_list.custom_minimum_size = Vector2(300.0, 0.0)
+	scroll.add_child(_browser_list)
+	var close := _add_control_button(browser_box, "Fermer", func() -> void: _browser.visible = false)
+	close.custom_minimum_size = Vector2(0.0, 36.0)
 	refresh()
 
 
@@ -88,7 +102,58 @@ func _open_dialog(index: int) -> void:
 		_status.text = "Limite de 10 chansons atteinte : supprime-en une pour ajouter."
 		return
 	_pending_index = index
-	_dialog.popup_centered_ratio(0.8)
+	_browser.visible = true
+	_browse(_start_directory())
+
+
+func _start_directory() -> String:
+	var music := OS.get_system_dir(OS.SYSTEM_DIR_MUSIC)
+	if not music.is_empty() and DirAccess.dir_exists_absolute(music):
+		return music
+	for candidate in ["/storage/emulated/0/Music", "/storage/emulated/0", OS.get_user_data_dir()]:
+		if DirAccess.dir_exists_absolute(candidate):
+			return candidate
+	return OS.get_user_data_dir()
+
+
+func _browse(path: String) -> void:
+	for child in _browser_list.get_children():
+		_browser_list.remove_child(child)
+		child.queue_free()
+	_browser_path.text = path
+	if path != "/" and not path.get_base_dir().is_empty():
+		_add_browser_row("⬆  Dossier parent", func() -> void: _browse(path.get_base_dir()))
+	var dir := DirAccess.open(path)
+	if dir == null:
+		_add_browser_row("Dossier inaccessible (autorisation Android requise)", func() -> void: pass)
+		return
+	var found := false
+	for folder in dir.get_directories():
+		if folder.begins_with("."):
+			continue
+		found = true
+		_add_browser_row("📁  " + folder, func() -> void: _browse(path.path_join(folder)))
+	for file in dir.get_files():
+		if AUDIO_EXTENSIONS.has(file.get_extension().to_lower()):
+			found = true
+			_add_browser_row("🎵  " + file, func() -> void: _choose_file(path.path_join(file)))
+	if not found:
+		_add_browser_row("Aucun dossier ni fichier audio ici.", func() -> void: pass)
+
+
+func _add_browser_row(text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(300.0, 40.0)
+	button.add_theme_font_size_override("font_size", 14)
+	button.pressed.connect(action)
+	_browser_list.add_child(button)
+
+
+func _choose_file(path: String) -> void:
+	_browser.visible = false
+	_on_file_selected(path)
 
 
 func _on_file_selected(path: String) -> void:
