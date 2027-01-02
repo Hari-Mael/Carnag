@@ -17,3 +17,7 @@ Ces modèles sont des approximations et non des reproductions des véhicules nom
 ## chevrolet-camaro-noire.glb, chevrolet-camaro-jaune.glb
 
 Modèles originaux générés pour ce projet (approximation d'un coupé Camaro de 6e génération), sans logo ni emblème. « Chevrolet » et « Camaro » sont des marques de General Motors.
+
+## chevrolet-camaro-turquoise, -grise, -blanche, -bleue, -orange (.glb et images/cards)
+
+Modèles originaux générés pour ce projet d'après les couleurs et silhouettes demandées, sans logo, sponsor ni emblème.

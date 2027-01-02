@@ -29,6 +29,31 @@ const SPECS := {
 		"base": Color(0.03, 0.03, 0.035), "accent": Color(0.08, 0.08, 0.09),
 		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
 	},
+	"chevrolet-camaro-turquoise": {
+		"length": 4.85, "height": 1.34, "width": 2.04, "slope": 0.3, "axles": 1,
+		"base": Color(0.04, 0.56, 0.59), "accent": Color(0.08, 0.08, 0.09),
+		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
+	},
+	"chevrolet-camaro-grise": {
+		"length": 4.9, "height": 1.36, "width": 1.94, "slope": 0.3, "axles": 1,
+		"base": Color(0.47, 0.49, 0.51), "accent": Color(0.08, 0.08, 0.09),
+		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
+	},
+	"chevrolet-camaro-blanche": {
+		"length": 4.8, "height": 1.35, "width": 1.9, "slope": 0.3, "axles": 1,
+		"base": Color(0.91, 0.92, 0.93), "accent": Color(0.08, 0.08, 0.09),
+		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
+	},
+	"chevrolet-camaro-bleue": {
+		"length": 4.9, "height": 1.35, "width": 1.92, "slope": 0.3, "axles": 1,
+		"base": Color(0.04, 0.5, 0.84), "accent": Color(0.08, 0.08, 0.09),
+		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
+	},
+	"chevrolet-camaro-orange": {
+		"length": 5.0, "height": 1.44, "width": 1.92, "slope": 0.3, "axles": 1,
+		"base": Color(0.91, 0.32, 0.04), "accent": Color(0.08, 0.08, 0.09),
+		"window_top": 1.08, "window_bottom": 0.72, "spoiler": true,
+	},
 	"chevrolet-camaro-jaune": {
 		"length": 4.8, "height": 1.35, "width": 1.9, "slope": 0.3, "axles": 1,
 		"base": Color(0.98, 0.78, 0.05), "accent": Color(0.08, 0.08, 0.09),

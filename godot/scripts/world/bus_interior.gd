@@ -19,6 +19,11 @@ const STYLES := {
 	"kia-carnival": "leather",
 	"chevrolet-camaro-noire": "coupe",
 	"chevrolet-camaro-jaune": "coupe",
+	"chevrolet-camaro-turquoise": "coupe",
+	"chevrolet-camaro-grise": "coupe",
+	"chevrolet-camaro-blanche": "coupe",
+	"chevrolet-camaro-bleue": "coupe",
+	"chevrolet-camaro-orange": "coupe",
 	"tuk-tuk": "tricycle",
 	"bajaj": "tricycle",
 }
@@ -92,7 +97,7 @@ func update_steering(steer_input: float) -> void:
 func _make_cockpit(vehicle_id: String) -> Cockpit:
 	match _style:
 		"coupe":
-			return CamaroCockpit.new(self, _front, _cabin)
+			return CamaroCockpit.new(self, _front, vehicle_id)
 		"tricycle":
 			return TricycleCockpit.new(self, _front, vehicle_id)
 	return null

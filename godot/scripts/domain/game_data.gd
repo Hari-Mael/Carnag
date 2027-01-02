@@ -41,6 +41,11 @@ static func vehicles() -> Array:
 		{"id": "kia-carnival", "name": "Kia Carnival", "capacity": 7, "speed": 1.0, "fuel": 1.05},
 		{"id": "chevrolet-camaro-noire", "name": "Chevrolet Camaro noire", "capacity": 4, "speed": 1.15, "fuel": 1.1},
 		{"id": "chevrolet-camaro-jaune", "name": "Chevrolet Camaro jaune", "capacity": 4, "speed": 1.15, "fuel": 1.1},
+		{"id": "chevrolet-camaro-turquoise", "name": "Chevrolet Camaro turquoise", "capacity": 4, "speed": 1.18, "fuel": 1.15},
+		{"id": "chevrolet-camaro-grise", "name": "Chevrolet Camaro Racing grise", "capacity": 4, "speed": 1.22, "fuel": 1.25},
+		{"id": "chevrolet-camaro-blanche", "name": "Chevrolet Camaro blanche", "capacity": 4, "speed": 1.15, "fuel": 1.1},
+		{"id": "chevrolet-camaro-bleue", "name": "Chevrolet Camaro Cup bleue", "capacity": 4, "speed": 1.25, "fuel": 1.3},
+		{"id": "chevrolet-camaro-orange", "name": "Chevrolet Camaro berline orange", "capacity": 4, "speed": 1.12, "fuel": 1.15},
 		{"id": "tuk-tuk", "name": "Tuk-tuk", "capacity": 3, "speed": 0.36, "fuel": 0.55},
 		{"id": "bajaj", "name": "Bajaj", "capacity": 3, "speed": 0.36, "fuel": 0.6},
 	]
