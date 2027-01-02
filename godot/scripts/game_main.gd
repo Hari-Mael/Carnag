@@ -874,7 +874,7 @@ func _toggle_map() -> void:
 		var circuit_regions: Array = []
 		for city in _sim.cities():
 			circuit_regions.append(String(city["region"]))
-		_map.set_data(Regions.all(), circuit_regions, String(_sim.cities()[_sim.current_step()]["region"]))
+		_map.set_data(Regions.all(), circuit_regions, String(_sim.cities()[_sim.current_step()]["region"]), _sim.active_circuit_id())
 
 
 func _apply_weather_visuals() -> void:

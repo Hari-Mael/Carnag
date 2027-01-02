@@ -4,6 +4,10 @@ extends Control
 const DATA_PATH := "res://data/madagascar_adm1.geojson"
 const NAME_ALIASES := {"Matsiatra Ambony": "Haute Matsiatra"}
 const SPLIT_REGIONS := {"Vatovavy-Fitovinany": ["Vatovavy", "Fitovinany"]}
+const NETWORK_PATH := "res://data/rn_network.json"
+const RN_COLOR := Color(0.96, 0.93, 0.82, 0.75)
+const CASING_COLOR := Color(0.1, 0.12, 0.08)
+const SHIELD_COLOR := Color(0.75, 0.12, 0.1)
 const LON_MIN := 43.0
 const LON_MAX := 51.0
 const LAT_MIN := -26.0
@@ -23,13 +27,17 @@ var _regions: Array = []
 var _circuit_regions: Array = []
 var _current_region := ""
 var _polygons: Array = []
+var _network: Dictionary = {}
+var _circuit_id := ""
 
 
 func _ready() -> void:
 	_polygons = _load_polygons()
+	_network = _load_network()
 
 
-func set_data(regions: Array, circuit_region_names: Array, current_region: String) -> void:
+func set_data(regions: Array, circuit_region_names: Array, current_region: String, circuit_id: String = "") -> void:
+	_circuit_id = circuit_id.trim_suffix("-retour")
 	_regions = regions
 	_circuit_regions = circuit_region_names
 	_current_region = current_region
@@ -46,8 +54,11 @@ func _draw() -> void:
 		_draw_silhouette()
 	else:
 		_draw_official_outlines()
+	_draw_network()
 	_draw_route()
 	_draw_regions()
+	_draw_shields()
+	_draw_attribution()
 
 
 func _draw_silhouette() -> void:
@@ -72,7 +83,67 @@ func _draw_official_outlines() -> void:
 				draw_polyline(projected, REGION_EDGE, 1.0)
 
 
+func _draw_network() -> void:
+	for ref in _network.get("roads", {}):
+		for line in _network["roads"][ref]:
+			if line.size() >= 2:
+				draw_polyline(_project_line(line), RN_COLOR, 1.2, true)
+
+
+func _draw_shields() -> void:
+	var font := ThemeDB.fallback_font
+	var placed: Array[Rect2] = []
+	for ref in _network.get("roads", {}):
+		var longest: Array = []
+		for line in _network["roads"][ref]:
+			if line.size() > longest.size():
+				longest = line
+		if longest.size() < 2:
+			continue
+		var points := _project_line(longest)
+		var extent := Rect2(points[0], Vector2.ZERO)
+		for point in points:
+			extent = extent.expand(point)
+		if extent.size.length() < 40.0:
+			continue
+		var anchor := points[points.size() / 2]
+		var text_size := font.get_string_size(String(ref), HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+		var shield := Rect2(anchor - text_size * 0.5 - Vector2(3.0, 1.0), text_size + Vector2(6.0, 2.0))
+		if placed.any(func(other: Rect2) -> bool: return other.intersects(shield)):
+			continue
+		placed.append(shield)
+		draw_rect(shield, SHIELD_COLOR)
+		draw_rect(shield, Color.WHITE, false, 1.0)
+		draw_string(font, shield.position + Vector2(3.0, font.get_ascent(11) + 1.0), String(ref), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+
+
+func _draw_attribution() -> void:
+	if _network.is_empty():
+		return
+	draw_string(ThemeDB.fallback_font, Vector2(8.0, size.y - 24.0), String(_network["attribution"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+
+
+func _project_line(line: Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for coord in line:
+		points.append(_to_screen(float(coord[0]), float(coord[1])))
+	return points
+
+
+func _load_network() -> Dictionary:
+	if not FileAccess.file_exists(NETWORK_PATH):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(NETWORK_PATH))
+	return parsed if parsed is Dictionary else {}
+
+
 func _draw_route() -> void:
+	var path: Array = _network.get("circuits", {}).get(_circuit_id, [])
+	if path.size() >= 2:
+		var points := _project_line(path)
+		draw_polyline(points, CASING_COLOR, 6.0, true)
+		draw_polyline(points, ROUTE_COLOR, 3.5, true)
+		return
 	var previous := Vector2.ZERO
 	var has_previous := false
 	for region_name in _circuit_regions:
