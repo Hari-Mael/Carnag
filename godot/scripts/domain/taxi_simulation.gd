@@ -399,6 +399,11 @@ func drive(distance_km: float) -> void:
 		game_over.emit()
 
 
+func collide() -> void:
+	_condition.wear(15.0, 2.0)
+	log_message.emit("Collision : le véhicule est abîmé.")
+
+
 func refuel(percent: float) -> bool:
 	if _game_over or _under_repair or percent <= 0.0:
 		return false

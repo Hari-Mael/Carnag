@@ -22,6 +22,8 @@ func _init() -> void:
 	test_vehicles()
 	test_bookings()
 	test_traffic()
+	test_traffic_rules()
+	test_relief()
 	test_game_over()
 	test_full_journey()
 	print("Résultat : %d réussis, %d échoués" % [_passes, _failures])
@@ -184,6 +186,26 @@ func test_traffic() -> void:
 	_rest(plain)
 	plain.drive(50.0)
 	check(absf(sim.journey_time() - plain.journey_time() - 0.05) < 0.0001, "trafic : retard du sprinter ajouté au temps")
+
+
+func test_traffic_rules() -> void:
+	check(TrafficRules.follow_speed(10.0, 100.0, 4.0) == 10.0, "trafic : voie libre à vitesse voulue")
+	check(TrafficRules.follow_speed(10.0, 0.0, 4.0) == 0.0, "trafic : arrêt sans distance")
+	check(TrafficRules.follow_speed(10.0, TrafficRules.SAFE_GAP, -5.0) == 0.0, "trafic : pas de vitesse négative")
+	check(TrafficRules.can_overtake(200.0) and not TrafficRules.can_overtake(50.0), "trafic : dépassement seulement si libre")
+	check(TrafficRules.must_abort(20.0), "trafic : dépassement abandonné")
+	check(TrafficRules.collides(1.0, 0.5, 5.0) and not TrafficRules.collides(1.0, 2.5, 5.0), "trafic : collision par voie")
+	var sim := make_sim()
+	var before := sim.health()
+	sim.collide()
+	check(sim.health() < before, "trafic : la collision abîme le véhicule")
+
+
+func test_relief() -> void:
+	var calm := PackedFloat32Array([0.0, 400.0])
+	check(RoadRelief.height(0.0, calm) == 0.0 and RoadRelief.height(400.0, calm) == 0.0, "relief : plat dans les villes")
+	check(RoadRelief.height(115.0, calm) > 1.0, "relief : montée hors des villes")
+	check(RoadRelief.height(100.0, PackedFloat32Array()) == 0.0, "relief : sans ville connue")
 
 
 func test_game_over() -> void:

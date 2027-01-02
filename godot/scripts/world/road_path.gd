@@ -16,6 +16,7 @@ var _points := PackedVector2Array()
 var _headings := PackedFloat32Array()
 var _sections: Array = []
 var _km_to_world := 2.0
+var _calm := PackedFloat32Array()
 
 
 static func create(circuit_id: String, cities: Array, km_to_world: float) -> RoadPath:
@@ -32,6 +33,7 @@ static func create(circuit_id: String, cities: Array, km_to_world: float) -> Roa
 		path._adopt_reversed(forward, total)
 	else:
 		path._build(circuit_id, cities, km_to_world)
+	path._calm = RoadRelief.calm_points(cities, km_to_world)
 	return path
 
 
@@ -120,15 +122,30 @@ func curvature(s: float) -> float:
 	return (heading(s + 3.0) - heading(s - 3.0)) / 6.0
 
 
+func elevation(s: float) -> float:
+	if s <= 0.0 or s >= length:
+		return 0.0
+	return RoadRelief.height(s, _calm)
+
+
+func is_open_road(s: float) -> bool:
+	for stop: float in _calm:
+		if absf(s - stop) < RoadRelief.CALM_FAR:
+			return false
+	return true
+
+
 func point(s: float, lateral: float = 0.0, height: float = 0.0) -> Vector3:
 	var at := _locate(s)
 	var centre := _points[int(at.x)].lerp(_points[int(at.x) + 1], at.y)
 	var angle := heading(s)
-	return Vector3(centre.x + cos(angle) * lateral, height, centre.y + sin(angle) * lateral)
+	return Vector3(centre.x + cos(angle) * lateral, height + elevation(s), centre.y + sin(angle) * lateral)
 
 
 func pose(s: float, lateral: float = 0.0, height: float = 0.0, yaw: float = 0.0) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, -heading(s) + yaw), point(s, lateral, height))
+	var pitch := atan((elevation(s + 2.0) - elevation(s - 2.0)) / 4.0)
+	var basis := Basis(Vector3.UP, -heading(s)) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.UP, yaw)
+	return Transform3D(basis, point(s, lateral, height))
 
 
 func bounds() -> Rect2:

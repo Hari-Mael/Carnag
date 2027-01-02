@@ -51,6 +51,7 @@ var _queue: Array = []
 var _boarding_timer := 0.0
 var _yaw := 0.0
 var _path: RoadPath
+var _traffic: Traffic
 var _crowd: ArrivalCrowd
 var _vehicle_speed_factor := 1.0
 var _throttle := false
@@ -261,12 +262,17 @@ func _build_world() -> void:
 	_world.add_child(road)
 	road.build(_path, urban_stops, cities, KM_TO_WORLD)
 
-	var traffic := Traffic.new()
-	_world.add_child(traffic)
-	traffic.build(_path)
+	var scenery := RoadScenery.new()
+	_world.add_child(scenery)
+	scenery.build(_path, GROUND_COLOR)
+
+	_traffic = Traffic.new()
+	_world.add_child(_traffic)
+	_traffic.build(_path)
+	_traffic.player_hit.connect(_on_player_hit)
 	for city in cities:
 		if (RoadsideBuilder.data()["towns"].get(String(city["name"]), {}).get("extras", []) as Array).has("pousse"):
-			traffic.add_pousse(float(city["km"]) * KM_TO_WORLD)
+			_traffic.add_pousse(float(city["km"]) * KM_TO_WORLD)
 
 
 func _build_village(region_name: String, z: float, seed_text: String, houses_per_side: int) -> void:
@@ -888,7 +894,14 @@ func _travelled() -> float:
 	return _approach_s + _sim.progress_fraction() * _total_km * KM_TO_WORLD
 
 
+func _on_player_hit() -> void:
+	_speed_kmh = 0.0
+	_sim.collide()
+
+
 func _sync_visuals() -> void:
+	if is_instance_valid(_traffic):
+		_traffic.set_player(_travelled(), _lateral, _speed_kmh * TIME_SCALE / 3600.0 * KM_TO_WORLD, _sim.has_departed())
 	_bus.transform = _path.pose(_travelled(), _lateral, 0.06, _yaw)
 	_set_sky_time(_sim.clock_hour())
 	_apply_weather_visuals()
