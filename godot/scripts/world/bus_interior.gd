@@ -19,6 +19,8 @@ const STYLES := {
 	"kia-carnival": "leather",
 	"chevrolet-camaro-noire": "coupe",
 	"chevrolet-camaro-jaune": "coupe",
+	"tuk-tuk": "pickup",
+	"bajaj": "pickup",
 }
 static var _cabins := {}
 

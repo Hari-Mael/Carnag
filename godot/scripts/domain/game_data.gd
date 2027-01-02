@@ -41,6 +41,8 @@ static func vehicles() -> Array:
 		{"id": "kia-carnival", "name": "Kia Carnival", "capacity": 7, "speed": 1.0, "fuel": 1.05},
 		{"id": "chevrolet-camaro-noire", "name": "Chevrolet Camaro noire", "capacity": 4, "speed": 1.15, "fuel": 1.1},
 		{"id": "chevrolet-camaro-jaune", "name": "Chevrolet Camaro jaune", "capacity": 4, "speed": 1.15, "fuel": 1.1},
+		{"id": "tuk-tuk", "name": "Tuk-tuk", "capacity": 3, "speed": 0.36, "fuel": 0.55},
+		{"id": "bajaj", "name": "Bajaj", "capacity": 3, "speed": 0.36, "fuel": 0.6},
 	]
 
 

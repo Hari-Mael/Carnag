@@ -14,6 +14,16 @@ const TAIL_LIGHT := Color(0.85, 0.08, 0.08)
 const WHITE_TRIM := Color(0.96, 0.96, 0.96)
 
 const SPECS := {
+	"tuk-tuk": {
+		"style": "tricycle", "length": 2.8, "height": 1.7, "width": 1.35, "slope": 0.0, "axles": 1,
+		"base": Color(0.98, 0.8, 0.12), "accent": Color(0.1, 0.1, 0.11),
+		"window_top": 1.2, "window_bottom": 0.85,
+	},
+	"bajaj": {
+		"style": "tricycle", "length": 2.9, "height": 1.7, "width": 1.35, "slope": 0.0, "axles": 1,
+		"base": Color(0.16, 0.6, 0.34), "accent": Color(0.96, 0.96, 0.94),
+		"window_top": 1.2, "window_bottom": 0.85,
+	},
 	"chevrolet-camaro-noire": {
 		"length": 4.8, "height": 1.35, "width": 1.9, "slope": 0.3, "axles": 1,
 		"base": Color(0.03, 0.03, 0.035), "accent": Color(0.08, 0.08, 0.09),
@@ -69,6 +79,9 @@ static func build(root: Node3D, vehicle_id: String) -> Vector3:
 	var height: float = spec["height"]
 	var width: float = spec["width"]
 	if _load_model(root, vehicle_id, spec):
+		return Vector3(width, height, length)
+	if spec.get("style", "") == "tricycle":
+		_build_tricycle(root, spec)
 		return Vector3(width, height, length)
 	if spec.get("style", "") == "pickup":
 		_build_pickup(root, spec)
@@ -368,3 +381,21 @@ static func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	return material
+
+
+static func _build_tricycle(root: Node3D, spec: Dictionary) -> void:
+	var length: float = spec["length"]
+	var height: float = spec["height"]
+	var width: float = spec["width"]
+	var base: Color = spec["base"]
+	var accent: Color = spec["accent"]
+	_box(root, Vector3(width * 0.85, 0.28, length * 0.72), Vector3(0.0, 0.32, 0.0), accent)
+	_box(root, Vector3(width, 0.72, length * 0.46), Vector3(0.0, 0.9, length * 0.14), base)
+	_box(root, Vector3(width * 1.08, 0.08, length * 0.5), Vector3(0.0, height * 0.9, length * 0.14), accent)
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(0.05, 0.5, length * 0.38), Vector3(side * (width * 0.5 + 0.01), 1.0, length * 0.14), GLASS)
+	_box(root, Vector3(width * 0.8, 0.42, 0.05), Vector3(0.0, 1.0, -length * 0.12), GLASS)
+	_box(root, Vector3(width * 0.5, 0.12, 0.18), Vector3(0.0, 0.8, -length * 0.5 - 0.02), accent)
+	_cylinder(root, 0.33, 0.14, Vector3(0.0, 0.33, -length * 0.38), TIRE)
+	_cylinder(root, 0.33, 0.14, Vector3(-width * 0.5 + 0.05, 0.33, length * 0.28), TIRE)
+	_cylinder(root, 0.33, 0.14, Vector3(width * 0.5 - 0.05, 0.33, length * 0.28), TIRE)
