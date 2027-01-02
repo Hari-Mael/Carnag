@@ -19,8 +19,8 @@ const STYLES := {
 	"kia-carnival": "leather",
 	"chevrolet-camaro-noire": "coupe",
 	"chevrolet-camaro-jaune": "coupe",
-	"tuk-tuk": "pickup",
-	"bajaj": "pickup",
+	"tuk-tuk": "tricycle",
+	"bajaj": "tricycle",
 }
 static var _cabins := {}
 
@@ -35,6 +35,7 @@ var _style := "van"
 var _cabin: Dictionary = {}
 var _length := 6.0
 var _width := 2.2
+var _cockpit: Cockpit
 var _height := 2.9
 var _front := -2.4
 
@@ -53,6 +54,12 @@ func build(capacity: int, vehicle_id: String = "mercedes-sprinter") -> void:
 	if _cabins.is_empty():
 		_cabins = JSON.parse_string(FileAccess.get_file_as_string(CABINS_PATH))
 	_cabin = _cabins.get(vehicle_id, _cabins["mercedes-sprinter"])
+	_steering = null
+	_cockpit = _make_cockpit(vehicle_id)
+	if _cockpit != null:
+		_cockpit.build()
+		_seats = _cockpit.build_seats(capacity)
+		return
 	_build_shell()
 	_build_dashboard()
 	_build_seats(capacity)
@@ -67,14 +74,28 @@ func update_dashboard(speed_kmh: float, fuel_percent: float, health_percent: flo
 	if _speed_needle == null:
 		return
 	_speed_needle.rotation_degrees = Vector3(0.0, 0.0, _gauge_angle(speed_kmh, SPEED_MAX_KMH))
+	if _cockpit != null:
+		_cockpit.speed_label.text = str(roundi(speed_kmh))
 	_fuel_needle.rotation_degrees = Vector3(0.0, 0.0, _gauge_angle(fuel_percent, 100.0))
 	_health_needle.rotation_degrees = Vector3(0.0, 0.0, _gauge_angle(health_percent, 100.0))
 
 
 func update_steering(steer_input: float) -> void:
+	if _cockpit != null:
+		_cockpit.steer(steer_input)
+		return
 	if _steering != null:
 		_steering.rotation_degrees = Vector3(70.0, 0.0, -steer_input * STEERING_MAX_DEGREES)
 		_hands.rotation_degrees = Vector3(70.0, 0.0, -steer_input * STEERING_MAX_DEGREES * 0.3)
+
+
+func _make_cockpit(vehicle_id: String) -> Cockpit:
+	match _style:
+		"coupe":
+			return CamaroCockpit.new(self, _front, _cabin)
+		"tricycle":
+			return TricycleCockpit.new(self, _front, vehicle_id)
+	return null
 
 
 func seat_count() -> int:
@@ -87,10 +108,14 @@ func _gauge_angle(value: float, max_value: float) -> float:
 
 
 func eye_position() -> Vector3:
+	if _cockpit != null:
+		return _cockpit.eye() + _cockpit.root.position
 	return Vector3(DRIVER_X, 1.98, _front + 1.55)
 
 
 func look_offset() -> Vector3:
+	if _cockpit != null:
+		return _cockpit.look()
 	return Vector3(0.1, -0.72, -4.0)
 
 
@@ -428,8 +453,6 @@ func _seat_positions(capacity: int) -> Array:
 	var front := _front
 	if _style == "leather":
 		result = [Vector3(0.42, 0.5, front + 1.7), Vector3(-0.52, 0.5, front + 2.9), Vector3(0.0, 0.5, front + 2.9), Vector3(0.52, 0.5, front + 2.9), Vector3(-0.62, 0.5, front + 4.1), Vector3(0.0, 0.5, front + 4.1), Vector3(0.62, 0.5, front + 4.1)]
-	elif _style == "coupe":
-		result = [Vector3(0.42, 0.5, front + 1.7), Vector3(-0.42, 0.5, front + 2.75), Vector3(0.42, 0.5, front + 2.75), Vector3(0.0, 0.5, front + 2.75)]
 	elif _style == "pickup":
 		result = [Vector3(0.42, 0.5, front + 1.3), Vector3(-0.66, 0.5, front + 2.5), Vector3(-0.22, 0.5, front + 2.5), Vector3(0.22, 0.5, front + 2.5), Vector3(0.66, 0.5, front + 2.5)]
 	else:
