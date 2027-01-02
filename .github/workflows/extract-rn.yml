@@ -1,0 +1,47 @@
+name: Extraire les RN de Madagascar
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-rn.yml"
+      - "godot/tools/extract_rn.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-rn
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "osmium>=4,<5"
+      - name: Télécharger et vérifier l'extrait Geofabrik
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://download.geofabrik.de/africa/madagascar
+          curl -fL --retry 5 --retry-delay 30 -O "$base/madagascar-latest.osm.pbf"
+          curl -fL --retry 5 -O "$base/madagascar-latest.osm.pbf.md5"
+          expected=$(cut -d" " -f1 madagascar-latest.osm.pbf.md5 | head -n1)
+          actual=$(md5sum madagascar-latest.osm.pbf | cut -d" " -f1)
+          test "$expected" = "$actual" || { echo "MD5 différent"; exit 1; }
+      - name: Extraire les RN
+        run: python godot/tools/extract_rn.py "$RUNNER_TEMP/madagascar-latest.osm.pbf"
+      - name: Committer les données
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add godot/data/rn_network.json godot/data/road_shapes.json
+          git diff --cached --quiet && exit 0
+          git commit -m "data: extraire les RN depuis OpenStreetMap"
+          git pull --rebase
+          git push
