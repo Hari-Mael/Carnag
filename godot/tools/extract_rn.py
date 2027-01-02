@@ -252,7 +252,7 @@ def previous_surface(shape, km):
     return "tar"
 
 
-def build_circuit(cities, places, coords, graph, network_nodes, shape, report):
+def find_anchors(cities, places, coords, network_nodes, report):
     anchors = []
     for name, km in cities:
         candidates = snap_candidates(name, places, coords, network_nodes)
@@ -268,19 +268,29 @@ def build_circuit(cities, places, coords, graph, network_nodes, shape, report):
         else:
             node = candidates[0]
         anchors.append((km, node))
+    return anchors
+
+
+def try_chain(anchors, graph, coords, shape, report):
     headings, sections, geometry, real_total = [], [], [], 0.0
-    for (km_from, start), (km_to, goal) in zip(anchors, anchors[1:]):
+    for index, ((km_from, start), (km_to, goal)) in enumerate(zip(anchors, anchors[1:])):
+        last = index + 1 == len(anchors) - 1
+        first_drop = index + 1 if not last else None
         path = shortest_path(graph, start, goal)
         if path is None or len(path) < 2:
             report.append(f"- aucun itinéraire entre les km {km_from:g} et {km_to:g}")
-            return None
+            return None, first_drop if first_drop is not None else (index if index > 0 else None)
         points = [coords[n] for n in path]
         real = path_length(points)
         real_total += real
         ratio = real / (km_to - km_from)
         if not 0.4 <= ratio <= 2.5:
             report.append(f"- tronçon km {km_from:g}-{km_to:g} incohérent : {real:.0f} km réels (x{ratio:.2f})")
-            return None
+            if first_drop is not None:
+                return None, first_drop
+            if index > 0:
+                return None, index
+            return None, None
         if not 0.8 <= ratio <= 1.25:
             report.append(f"- à vérifier, km {km_from:g}-{km_to:g} : {real:.0f} km réels pour {km_to - km_from:g} km de jeu")
         leg_headings, twist = leg_shape(points, km_from, km_to)
@@ -288,8 +298,23 @@ def build_circuit(cities, places, coords, graph, network_nodes, shape, report):
         surface = leg_surface(graph, path, coords, previous_surface(shape, (km_from + km_to) * 0.5))
         sections.append([km_from, km_to, twist, surface])
         geometry += points if not geometry else points[1:]
-    report.append(f"- {real_total:.0f} km réels pour {cities[-1][1]:g} km de jeu")
-    return {"headings": headings, "sections": sections, "cities": [km for km, _ in anchors]}, geometry
+    report.append(f"- {real_total:.0f} km réels pour {anchors[-1][0]:g} km de jeu")
+    return ({"headings": headings, "sections": sections, "cities": [km for km, _ in anchors]}, geometry), None
+
+
+def build_circuit(cities, places, coords, graph, network_nodes, shape, report):
+    anchors = find_anchors(cities, places, coords, network_nodes, report)
+    if anchors is None or len(anchors) < 2:
+        return None
+    while len(anchors) >= 2:
+        built, bad = try_chain(anchors, graph, coords, shape, report)
+        if built is not None:
+            return built
+        if bad is None or bad <= 0 or bad >= len(anchors) - 1:
+            return None
+        report.append(f"- étape retirée du tracé : km {anchors[bad][0]:g} (point trop éloigné de la route)")
+        del anchors[bad]
+    return None
 
 
 def write_json(path, data):
