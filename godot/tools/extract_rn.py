@@ -21,6 +21,7 @@ OFF_NETWORK_PENALTY = 4.0
 SAMPLE_KM = 4.0
 MAX_HEADING = 35.0
 MAX_SNAP_KM = 5.0
+WAYPOINTS = {}
 
 
 def distance_km(a, b):
@@ -252,9 +253,32 @@ def previous_surface(shape, km):
     return "tar"
 
 
-def find_anchors(cities, places, coords, network_nodes, report):
+def load_waypoints(path):
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {key: value for key, value in data.items() if not key.startswith("_")}
+
+
+def waypoint_candidates(point, coords, network_nodes):
+    nearest = min(network_nodes, key=lambda n: distance_km(coords[n], point))
+    return [nearest] if distance_km(coords[nearest], point) <= MAX_SNAP_KM else []
+
+
+def find_anchors(cities, places, coords, network_nodes, report, waypoints=None):
     anchors = []
     for name, km in cities:
+        if waypoints is not None:
+            if name not in waypoints:
+                continue
+            candidates = waypoint_candidates(tuple(waypoints[name]), coords, network_nodes)
+            if not candidates:
+                report.append(f"- point de passage trop éloigné de la route : {name}")
+                if not anchors or (name, km) == cities[-1]:
+                    return None
+                continue
+            anchors.append((km, candidates[0]))
+            continue
         candidates = snap_candidates(name, places, coords, network_nodes)
         if not candidates:
             report.append(f"- ville introuvable près d'une RN : {name}")
@@ -302,8 +326,8 @@ def try_chain(anchors, graph, coords, shape, report):
     return ({"headings": headings, "sections": sections, "cities": [km for km, _ in anchors]}, geometry), None
 
 
-def build_circuit(cities, places, coords, graph, network_nodes, shape, report):
-    anchors = find_anchors(cities, places, coords, network_nodes, report)
+def build_circuit(cities, places, coords, graph, network_nodes, shape, report, waypoints=None):
+    anchors = find_anchors(cities, places, coords, network_nodes, report, waypoints)
     if anchors is None or len(anchors) < 2:
         return None
     while len(anchors) >= 2:
@@ -333,6 +357,8 @@ def main():
         sys.exit("Aucune route RN trouvée dans l'extrait")
     network_nodes = [node for ways in roads.values() for way in ways for node in way]
     network_nodes = list(dict.fromkeys(network_nodes))
+    global WAYPOINTS
+    WAYPOINTS = load_waypoints(arguments.godot / "tools/waypoints.json")
     circuits = read_circuits(arguments.godot / "scripts/domain/game_data.gd")
     if not circuits:
         sys.exit("Aucun circuit lu dans game_data.gd")
@@ -341,7 +367,7 @@ def main():
     report, paths = [f"## RN extraites : {len(roads)}"], {}
     for circuit_id, cities in circuits.items():
         report.append(f"\n### {circuit_id}")
-        built = build_circuit(cities, places, coords, graph, network_nodes, shapes["circuits"].get(circuit_id, {}), report)
+        built = build_circuit(cities, places, coords, graph, network_nodes, shapes["circuits"].get(circuit_id, {}), report, WAYPOINTS.get(circuit_id))
         if built is None:
             report.append("- tracé précédent conservé")
             continue

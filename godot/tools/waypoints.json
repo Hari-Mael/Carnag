@@ -1,0 +1,41 @@
+{
+  "_avertissement": "Coordonnées [longitude, latitude] approchées de centres-villes, à VALIDER avant utilisation. Clés = noms des villes dans game_data.gd. Les villes absentes ne sont pas ancrées.",
+  "rn7-sud": {
+    "Antananarivo": [
+      47.5079,
+      -18.8792
+    ],
+    "Ambatolampy": [
+      47.4167,
+      -19.3833
+    ],
+    "Antsirabe": [
+      47.0333,
+      -19.865
+    ],
+    "Ambositra": [
+      47.25,
+      -20.5333
+    ],
+    "Fianarantsoa": [
+      47.0858,
+      -21.4439
+    ],
+    "Ambalavao": [
+      46.9333,
+      -21.8333
+    ],
+    "Ihosy": [
+      46.1195,
+      -22.3981
+    ],
+    "Sakaraha": [
+      44.5333,
+      -22.9167
+    ],
+    "Toliara": [
+      43.6855,
+      -23.3553
+    ]
+  }
+}
